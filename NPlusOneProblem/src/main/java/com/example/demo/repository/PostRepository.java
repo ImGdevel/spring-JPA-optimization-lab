@@ -1,0 +1,25 @@
+package com.example.demo.repository;
+
+import com.example.demo.entity.Post;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface PostRepository extends JpaRepository<Post, Long> {
+
+    @Query("SELECT p FROM Post p JOIN FETCH p.user")
+    List<Post> findAllWithUser();
+
+    @Query("SELECT p FROM Post p JOIN FETCH p.user LEFT JOIN FETCH p.comments c LEFT JOIN FETCH c.user")
+    List<Post> findAllWithUserAndComments();
+
+    @EntityGraph(attributePaths = {"user", "comments", "comments.user"})
+    @Query("SELECT p FROM Post p")
+    List<Post> findAllWithEntityGraph();
+
+    List<Post> findByUserId(Long userId);
+}
