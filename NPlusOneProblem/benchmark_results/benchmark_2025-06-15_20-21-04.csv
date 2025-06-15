@@ -1,0 +1,5 @@
+"Method","ExecutionTime(ms)","MemoryUsed(MB)","DataSize","Timestamp"
+"Entity Graph","1113","322","100","1759749664649"
+"N+1 Problem","359","9","100","1759749661865"
+"Batch Size","275","48","100","1759749664959"
+"Fetch Join","1631","383","100","1759749663516"
