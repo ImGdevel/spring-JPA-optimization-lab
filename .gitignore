@@ -47,7 +47,8 @@ claude-*
 
 ### Log ###
 logs/info.log
-
+*/logs
+*log*
 
 config.ini
 programs.exe
