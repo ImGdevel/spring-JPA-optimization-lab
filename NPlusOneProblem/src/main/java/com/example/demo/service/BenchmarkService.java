@@ -70,13 +70,18 @@ public class BenchmarkService {
     @Transactional(readOnly = true)
     public Map<String, Object> benchmarkFetchJoin(int limit) {
         log.info("Fetch Join 벤치마크 시작 - limit: {}", limit);
-        
+
         PerformanceResult result = performanceMonitor.measurePerformance(() -> {
-            List<Post> posts = postRepository.findAllWithUserAndComments()
+            // 먼저 Post ID만 pagination으로 가져오기
+            Pageable pageable = PageRequest.of(0, limit);
+            List<Long> postIds = postRepository.findAll(pageable)
                 .stream()
-                .limit(limit)
+                .map(Post::getId)
                 .collect(Collectors.toList());
-            
+
+            // 해당 ID들에 대해 Fetch Join으로 한번에 가져오기
+            List<Post> posts = postRepository.findAllWithUserAndCommentsByIds(postIds);
+
             List<PostWithCommentsDTO> dtos = posts.stream()
                 .map(post -> {
                     List<CommentDTO> commentDTOs = post.getComments().stream()
@@ -87,7 +92,7 @@ public class BenchmarkService {
                             .createdAt(comment.getCreatedAt())
                             .build())
                         .collect(Collectors.toList());
-                    
+
                     return PostWithCommentsDTO.builder()
                         .id(post.getId())
                         .username(post.getUser().getUsername())
@@ -99,23 +104,28 @@ public class BenchmarkService {
                         .build();
                 })
                 .collect(Collectors.toList());
-            
+
             return dtos;
         });
-        
+
         return createBenchmarkResult("Fetch Join", result);
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> benchmarkEntityGraph(int limit) {
         log.info("Entity Graph 벤치마크 시작 - limit: {}", limit);
-        
+
         PerformanceResult result = performanceMonitor.measurePerformance(() -> {
-            List<Post> posts = postRepository.findAllWithEntityGraph()
+            // 먼저 Post ID만 pagination으로 가져오기
+            Pageable pageable = PageRequest.of(0, limit);
+            List<Long> postIds = postRepository.findAll(pageable)
                 .stream()
-                .limit(limit)
+                .map(Post::getId)
                 .collect(Collectors.toList());
-            
+
+            // 해당 ID들에 대해 Entity Graph로 한번에 가져오기
+            List<Post> posts = postRepository.findAllWithEntityGraphByIds(postIds);
+
             List<PostWithCommentsDTO> dtos = posts.stream()
                 .map(post -> {
                     List<CommentDTO> commentDTOs = post.getComments().stream()
@@ -126,7 +136,7 @@ public class BenchmarkService {
                             .createdAt(comment.getCreatedAt())
                             .build())
                         .collect(Collectors.toList());
-                    
+
                     return PostWithCommentsDTO.builder()
                         .id(post.getId())
                         .username(post.getUser().getUsername())
@@ -138,23 +148,20 @@ public class BenchmarkService {
                         .build();
                 })
                 .collect(Collectors.toList());
-            
+
             return dtos;
         });
-        
+
         return createBenchmarkResult("Entity Graph", result);
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> benchmarkBatchSize(int limit) {
         log.info("Batch Size 벤치마크 시작 - limit: {}", limit);
-        
+
         PerformanceResult result = performanceMonitor.measurePerformance(() -> {
             Pageable pageable = PageRequest.of(0, limit);
-            List<Post> posts = postRepository.findAllWithUser()
-                .stream()
-                .limit(limit)
-                .collect(Collectors.toList());
+            List<Post> posts = postRepository.findAllWithUserPaginated(pageable);
             
             List<PostWithCommentsDTO> dtos = new ArrayList<>();
             for (Post post : posts) {
