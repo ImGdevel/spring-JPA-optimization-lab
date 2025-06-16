@@ -1,0 +1,30 @@
+{
+  "entityGraph" : {
+    "method" : "Entity Graph",
+    "memoryUsedMB" : 32,
+    "executionTimeMs" : 205,
+    "dataSize" : 1000,
+    "timestamp" : 1759751983981
+  },
+  "nPlusOne" : {
+    "method" : "N+1 Problem",
+    "memoryUsedMB" : 10,
+    "executionTimeMs" : 1025,
+    "dataSize" : 1000,
+    "timestamp" : 1759751983463
+  },
+  "batchSize" : {
+    "method" : "Batch Size",
+    "memoryUsedMB" : 56,
+    "executionTimeMs" : 754,
+    "dataSize" : 1000,
+    "timestamp" : 1759751984757
+  },
+  "fetchJoin" : {
+    "method" : "Fetch Join",
+    "memoryUsedMB" : 36,
+    "executionTimeMs" : 272,
+    "dataSize" : 1000,
+    "timestamp" : 1759751983755
+  }
+}
