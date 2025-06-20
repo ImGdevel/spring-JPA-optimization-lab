@@ -28,6 +28,11 @@ fi
 echo -e "${GREEN}✓ MySQL 컨테이너 시작 완료${NC}"
 echo "   10초 대기 중 (MySQL 초기화)..."
 sleep 10
+
+# testdb 데이터베이스 생성
+echo -e "${BLUE}ℹ testdb 데이터베이스 확인 중...${NC}"
+docker exec test-mysql mysql -uroot -p1234 -e "CREATE DATABASE IF NOT EXISTS testdb;" 2>/dev/null
+echo -e "${GREEN}✓ testdb 데이터베이스 준비 완료${NC}"
 echo ""
 
 # 서버 시작

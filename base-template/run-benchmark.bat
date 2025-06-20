@@ -25,6 +25,11 @@ if errorlevel 1 (
 echo [√] MySQL 컨테이너 시작 완료
 echo     10초 대기 중 (MySQL 초기화)...
 timeout /t 10 /nobreak >nul
+
+REM testdb 데이터베이스 생성
+echo [i] testdb 데이터베이스 확인 중...
+docker exec test-mysql mysql -uroot -p1234 -e "CREATE DATABASE IF NOT EXISTS testdb;" >nul 2>&1
+echo [√] testdb 데이터베이스 준비 완료
 echo.
 
 echo [2/6] Spring Boot 서버 시작 중...
