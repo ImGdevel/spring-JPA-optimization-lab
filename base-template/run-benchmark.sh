@@ -18,18 +18,33 @@ echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
 echo -e "${BLUE}================================${NC}"
 echo ""
 
-# 서버 확인
-echo -e "${YELLOW}[1/3] 서버 상태 확인 중...${NC}"
-if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null; then
-    echo -e "${RED}❌ 서버가 실행 중이지 않습니다. 먼저 서버를 시작하세요:${NC}"
-    echo -e "${YELLOW}   ./gradlew bootRun${NC}"
+# Docker MySQL 시작
+echo -e "${YELLOW}[1/6] Docker MySQL 시작 중...${NC}"
+docker-compose up -d mysql
+if [ $? -ne 0 ]; then
+    echo -e "${RED}❌ Docker 시작 실패${NC}"
     exit 1
 fi
-echo -e "${GREEN}✓ 서버 정상 작동 중${NC}"
+echo -e "${GREEN}✓ MySQL 컨테이너 시작 완료${NC}"
+echo "   10초 대기 중 (MySQL 초기화)..."
+sleep 10
+echo ""
+
+# 서버 시작
+echo -e "${YELLOW}[2/6] Spring Boot 서버 시작 중...${NC}"
+if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null 2>&1; then
+    echo -e "${BLUE}ℹ 서버가 실행 중이지 않습니다. 서버를 시작합니다...${NC}"
+    ./gradlew bootRun > /dev/null 2>&1 &
+    echo "   30초 대기 중 (애플리케이션 시작)..."
+    sleep 30
+    echo -e "${GREEN}✓ 서버 시작 완료${NC}"
+else
+    echo -e "${GREEN}✓ 서버가 이미 실행 중입니다${NC}"
+fi
 echo ""
 
 # 데이터 상태 확인
-echo -e "${YELLOW}[2/3] 테스트 데이터 확인 중...${NC}"
+echo -e "${YELLOW}[3/6] 테스트 데이터 확인 중...${NC}"
 DATA_STATS=$(curl -s "${BASE_URL}/data-stats")
 USERS=$(echo $DATA_STATS | grep -o '"users":[0-9]*' | cut -d':' -f2)
 POSTS=$(echo $DATA_STATS | grep -o '"posts":[0-9]*' | cut -d':' -f2)
@@ -47,7 +62,7 @@ fi
 echo ""
 
 # 벤치마크 실행
-echo -e "${YELLOW}[3/3] 벤치마크 실행 중 (limit=${LIMIT})...${NC}"
+echo -e "${YELLOW}[4/6] 벤치마크 실행 중 (limit=${LIMIT})...${NC}"
 echo ""
 
 RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
@@ -91,11 +106,14 @@ done
 
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
+
+echo -e "${YELLOW}[5/6] 결과 리포트 확인${NC}"
 echo -e "${GREEN}✓ 벤치마크 완료!${NC}"
 echo -e "${YELLOW}📊 상세 리포트는 benchmark_results/ 디렉토리를 확인하세요.${NC}"
 echo ""
 
 # 서버 종료
+echo -e "${YELLOW}[6/6] 정리 작업${NC}"
 echo -e "${YELLOW}[정리] 서버 종료 중...${NC}"
 SERVER_PID=$(lsof -ti:${PORT} 2>/dev/null)
 if [ ! -z "$SERVER_PID" ]; then
