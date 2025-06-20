@@ -31,10 +31,10 @@ echo [2/6] Spring Boot 서버 시작 중...
 curl -s --connect-timeout 3 %BASE_URL%/data-stats >nul 2>&1
 if errorlevel 1 (
     echo [i] 서버가 실행 중이지 않습니다. 서버를 시작합니다...
-    start "Spring Boot Server" cmd /c "gradlew bootRun"
+    start "Spring Boot Server" cmd /c "gradlew bootRun -x test"
     echo     30초 대기 중 (애플리케이션 시작)...
     timeout /t 30 /nobreak >nul
-    echo [√] 서버 시작 완료
+    echo [√] 서버 시작 시도 완료 (새 창 확인)
 ) else (
     echo [√] 서버가 이미 실행 중입니다
 )

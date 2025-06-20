@@ -34,10 +34,10 @@ echo ""
 echo -e "${YELLOW}[2/6] Spring Boot 서버 시작 중...${NC}"
 if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null 2>&1; then
     echo -e "${BLUE}ℹ 서버가 실행 중이지 않습니다. 서버를 시작합니다...${NC}"
-    ./gradlew bootRun > /dev/null 2>&1 &
+    ./gradlew bootRun -x test > /dev/null 2>&1 &
     echo "   30초 대기 중 (애플리케이션 시작)..."
     sleep 30
-    echo -e "${GREEN}✓ 서버 시작 완료${NC}"
+    echo -e "${GREEN}✓ 서버 시작 시도 완료${NC}"
 else
     echo -e "${GREEN}✓ 서버가 이미 실행 중입니다${NC}"
 fi
