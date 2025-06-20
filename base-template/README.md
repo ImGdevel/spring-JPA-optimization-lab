@@ -200,11 +200,42 @@ services:
 
 ## 성능 메트릭
 
-템플릿에서 측정하는 항목:
+### 기본 메트릭
 - **실행 시간**: 작업 완료에 걸린 시간 (밀리초)
-- **메모리 사용량**: 실행 중 소비된 힙 메모리 (메가바이트)
+- **메모리 사용량**: 작업 중 증가한 힙 메모리 (메가바이트)
 - **데이터 크기**: 처리된 엔티티 개수
-- **성능 지수**: `실행시간 + (메모리사용량 × 10)` 으로 계산
+
+### JVM 상세 메트릭
+- **힙 메모리 상세**
+  - Heap Used Before/After: 작업 전후 힙 사용량
+  - Heap Max: 최대 힙 크기
+  - Heap Committed: 커밋된 힙 크기
+- **GC (Garbage Collection) 메트릭**
+  - GC Count: 작업 중 발생한 GC 실행 횟수
+  - GC Time: GC에 소요된 총 시간 (밀리초)
+- **스레드 메트릭**
+  - Active Thread Count: 활성 스레드 수
+  - Peak Thread Count: 최대 스레드 수
+  - ThreadPool (사용 시): 풀 크기, 활성 스레드, 대기 작업 수
+
+### 성능 지수
+- 계산식: `실행시간 + (메모리사용량 × 10) + (GC시간 × 2)`
+- 성능 지수가 낮을수록 더 좋은 성능
+
+### ThreadPool 모니터링 (선택적)
+ThreadPool을 사용하는 경우, `measurePerformance` 메서드에 ThreadPoolExecutor를 전달하여 추가 메트릭을 수집할 수 있습니다:
+
+```java
+// ThreadPool 사용 예시
+ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(10);
+
+PerformanceResult result = performanceMonitor.measurePerformance(() -> {
+    // 작업 수행
+    return repository.findAll();
+}, executor);
+
+// 결과에 poolSize, activePoolThreads, queuedTasks 포함됨
+```
 
 ## 연구 팁
 

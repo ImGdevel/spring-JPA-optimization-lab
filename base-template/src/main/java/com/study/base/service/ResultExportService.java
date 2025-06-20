@@ -70,7 +70,10 @@ public class ResultExportService {
             try (FileWriter fileWriter = new FileWriter(csvFile);
                  CSVWriter csvWriter = new CSVWriter(fileWriter)) {
 
-                String[] header = {"Method", "ExecutionTime(ms)", "MemoryUsed(MB)", "DataSize", "Timestamp"};
+                String[] header = {
+                    "Method", "ExecutionTime(ms)", "MemoryUsed(MB)", "HeapBefore(MB)", "HeapAfter(MB)",
+                    "HeapMax(MB)", "GC_Count", "GC_Time(ms)", "Threads", "DataSize", "Timestamp"
+                };
                 csvWriter.writeNext(header);
                 for (Map.Entry<String, Object> entry : results.entrySet()) {
                     @SuppressWarnings("unchecked")
@@ -80,6 +83,12 @@ public class ResultExportService {
                         benchmark.get("method").toString(),
                         benchmark.get("executionTimeMs").toString(),
                         benchmark.get("memoryUsedMB").toString(),
+                        getOrDefault(benchmark, "heapUsedBefore", "0"),
+                        getOrDefault(benchmark, "heapUsedAfter", "0"),
+                        getOrDefault(benchmark, "heapMax", "0"),
+                        getOrDefault(benchmark, "gcCount", "0"),
+                        getOrDefault(benchmark, "gcTime", "0"),
+                        getOrDefault(benchmark, "threadCount", "0"),
                         benchmark.get("dataSize").toString(),
                         benchmark.get("timestamp").toString()
                     };
@@ -92,6 +101,11 @@ public class ResultExportService {
         }
     }
 
+    private static String getOrDefault(Map<String, Object> map, String key, String defaultValue) {
+        Object value = map.get(key);
+        return value != null ? value.toString() : defaultValue;
+    }
+
     private static void generatePerformanceReport(Map<String, Object> results, String timestamp, String reportTitle) {
         try {
             File reportFile = new File(RESULTS_DIR, "performance_report_" + timestamp + ".md");
@@ -101,8 +115,8 @@ public class ResultExportService {
                 writer.write("**생성 시간:** " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) + "\n\n");
 
                 writer.write("## 성능 비교 결과\n\n");
-                writer.write("| 방법 | 실행시간(ms) | 메모리 사용량(MB) | 데이터 개수 | 성능 지수 |\n");
-                writer.write("|------|-------------|------------------|------------|----------|\n");
+                writer.write("| 방법 | 실행시간(ms) | 메모리 사용(MB) | Heap사용전/후(MB) | GC횟수 | GC시간(ms) | 스레드 | 데이터 개수 | 성능 지수 |\n");
+                writer.write("|------|-------------|----------------|------------------|--------|-----------|-------|------------|----------|\n");
 
                 List<BenchmarkData> benchmarkList = new ArrayList<>();
 
@@ -115,16 +129,24 @@ public class ResultExportService {
                     long memoryUsed = ((Number) benchmark.get("memoryUsedMB")).longValue();
                     int dataSize = ((Number) benchmark.get("dataSize")).intValue();
 
-                    double performanceIndex = (double) executionTime + (memoryUsed * 10);
+                    long heapBefore = getLongOrDefault(benchmark, "heapUsedBefore", 0);
+                    long heapAfter = getLongOrDefault(benchmark, "heapUsedAfter", 0);
+                    long gcCount = getLongOrDefault(benchmark, "gcCount", 0);
+                    long gcTime = getLongOrDefault(benchmark, "gcTime", 0);
+                    int threadCount = getIntOrDefault(benchmark, "threadCount", 0);
 
-                    benchmarkList.add(new BenchmarkData(method, executionTime, memoryUsed, dataSize, performanceIndex));
+                    double performanceIndex = (double) executionTime + (memoryUsed * 10) + (gcTime * 2);
+
+                    benchmarkList.add(new BenchmarkData(method, executionTime, memoryUsed, dataSize, performanceIndex,
+                        heapBefore, heapAfter, gcCount, gcTime, threadCount));
                 }
 
                 benchmarkList.sort((a, b) -> Double.compare(a.performanceIndex, b.performanceIndex));
 
                 for (BenchmarkData data : benchmarkList) {
-                    writer.write(String.format("| %s | %d | %d | %d | %.2f |\n",
-                        data.method, data.executionTime, data.memoryUsed, data.dataSize, data.performanceIndex));
+                    writer.write(String.format("| %s | %d | %d | %d/%d | %d | %d | %d | %d | %.2f |\n",
+                        data.method, data.executionTime, data.memoryUsed, data.heapBefore, data.heapAfter,
+                        data.gcCount, data.gcTime, data.threadCount, data.dataSize, data.performanceIndex));
                 }
 
                 writer.write("\n## 성능 분석\n\n");
@@ -152,8 +174,20 @@ public class ResultExportService {
                     }
                 }
 
-                writer.write("## 참고사항\n\n");
-                writer.write("- 성능 지수 = 실행시간 + (메모리 사용량 × 10)\n");
+                writer.write("## 상세 메트릭 설명\n\n");
+                writer.write("### 기본 메트릭\n");
+                writer.write("- **실행시간**: 작업 완료에 걸린 시간 (밀리초)\n");
+                writer.write("- **메모리 사용**: 작업 중 증가한 힙 메모리 (메가바이트)\n");
+                writer.write("- **데이터 개수**: 처리된 엔티티 수\n\n");
+
+                writer.write("### JVM 메트릭\n");
+                writer.write("- **Heap 사용 전/후**: 작업 전후의 힙 메모리 사용량\n");
+                writer.write("- **GC 횟수**: 작업 중 발생한 가비지 컬렉션 실행 횟수\n");
+                writer.write("- **GC 시간**: 가비지 컬렉션에 소요된 총 시간\n");
+                writer.write("- **스레드**: 작업 중 활성 스레드 수\n\n");
+
+                writer.write("### 성능 지수\n");
+                writer.write("- 계산식: `실행시간 + (메모리 사용량 × 10) + (GC 시간 × 2)`\n");
                 writer.write("- 성능 지수가 낮을수록 더 좋은 성능\n");
                 writer.write("- 연구 주제에 맞게 이 리포트 템플릿을 커스터마이징하세요\n");
             }
@@ -163,19 +197,46 @@ public class ResultExportService {
         }
     }
 
+    private static long getLongOrDefault(Map<String, Object> map, String key, long defaultValue) {
+        Object value = map.get(key);
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        return defaultValue;
+    }
+
+    private static int getIntOrDefault(Map<String, Object> map, String key, int defaultValue) {
+        Object value = map.get(key);
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        return defaultValue;
+    }
+
     private static class BenchmarkData {
         final String method;
         final long executionTime;
         final long memoryUsed;
         final int dataSize;
         final double performanceIndex;
+        final long heapBefore;
+        final long heapAfter;
+        final long gcCount;
+        final long gcTime;
+        final int threadCount;
 
-        BenchmarkData(String method, long executionTime, long memoryUsed, int dataSize, double performanceIndex) {
+        BenchmarkData(String method, long executionTime, long memoryUsed, int dataSize, double performanceIndex,
+                      long heapBefore, long heapAfter, long gcCount, long gcTime, int threadCount) {
             this.method = method;
             this.executionTime = executionTime;
             this.memoryUsed = memoryUsed;
             this.dataSize = dataSize;
             this.performanceIndex = performanceIndex;
+            this.heapBefore = heapBefore;
+            this.heapAfter = heapAfter;
+            this.gcCount = gcCount;
+            this.gcTime = gcTime;
+            this.threadCount = threadCount;
         }
     }
 }
