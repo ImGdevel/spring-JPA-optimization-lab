@@ -7,9 +7,9 @@ echo  벤치마크 테스트 실행 스크립트
 echo ================================
 echo.
 
-REM 파라미터로 limit 설정 (기본값 100)
+REM 파라미터로 limit 설정 (기본값 1000)
 set LIMIT=%1
-if "%LIMIT%"=="" set LIMIT=100
+if "%LIMIT%"=="" set LIMIT=1000
 
 set HOST=localhost
 set PORT=8080
@@ -65,6 +65,26 @@ echo.
 
 echo [√] 벤치마크 완료!
 echo [i] 상세 리포트: benchmark_results 디렉토리
-echo [i] Swagger UI: http://localhost:8080/swagger-ui/index.html
 echo.
+
+REM 서버 종료
+echo [정리] 서버 종료 중...
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr :8080 ^| findstr LISTENING') do (
+    taskkill //F //PID %%a >nul 2>&1
+)
+echo [√] 서버 종료 완료
+echo.
+
+REM Docker 종료 (선택적)
+echo [정리] Docker 컨테이너 종료 확인...
+set /p STOP_DOCKER="Docker MySQL 컨테이너도 종료하시겠습니까? (y/N): "
+if /i "%STOP_DOCKER%"=="y" (
+    echo Docker 컨테이너 종료 중...
+    docker-compose down
+    echo [√] Docker 컨테이너 종료 완료
+) else (
+    echo [i] Docker 컨테이너는 계속 실행됩니다.
+)
+echo.
+echo [완료] 모든 작업이 완료되었습니다.
 pause

@@ -11,7 +11,7 @@ NC='\033[0m' # No Color
 HOST="localhost"
 PORT="8080"
 BASE_URL="http://${HOST}:${PORT}/api/benchmark"
-LIMIT="${1:-100}"  # 첫 번째 인자로 limit 전달, 기본값 100
+LIMIT="${1:-1000}"  # 첫 번째 인자로 limit 전달, 기본값 1000
 
 echo -e "${BLUE}================================${NC}"
 echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
@@ -94,3 +94,27 @@ echo ""
 echo -e "${GREEN}✓ 벤치마크 완료!${NC}"
 echo -e "${YELLOW}📊 상세 리포트는 benchmark_results/ 디렉토리를 확인하세요.${NC}"
 echo ""
+
+# 서버 종료
+echo -e "${YELLOW}[정리] 서버 종료 중...${NC}"
+SERVER_PID=$(lsof -ti:${PORT} 2>/dev/null)
+if [ ! -z "$SERVER_PID" ]; then
+    kill -9 $SERVER_PID 2>/dev/null
+    echo -e "${GREEN}✓ 서버 종료 완료 (PID: $SERVER_PID)${NC}"
+else
+    echo -e "${YELLOW}⚠ 실행 중인 서버를 찾을 수 없습니다.${NC}"
+fi
+echo ""
+
+# Docker 종료 (선택적)
+echo -e "${YELLOW}[정리] Docker 컨테이너 종료 확인...${NC}"
+read -p "Docker MySQL 컨테이너도 종료하시겠습니까? (y/N): " STOP_DOCKER
+if [[ "$STOP_DOCKER" =~ ^[Yy]$ ]]; then
+    echo "Docker 컨테이너 종료 중..."
+    docker-compose down
+    echo -e "${GREEN}✓ Docker 컨테이너 종료 완료${NC}"
+else
+    echo -e "${BLUE}ℹ Docker 컨테이너는 계속 실행됩니다.${NC}"
+fi
+echo ""
+echo -e "${GREEN}[완료] 모든 작업이 완료되었습니다.${NC}"
