@@ -1,0 +1,96 @@
+#!/bin/bash
+
+# 색상 정의
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# 기본 설정
+HOST="localhost"
+PORT="8080"
+BASE_URL="http://${HOST}:${PORT}/api/benchmark"
+LIMIT="${1:-100}"  # 첫 번째 인자로 limit 전달, 기본값 100
+
+echo -e "${BLUE}================================${NC}"
+echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
+echo -e "${BLUE}================================${NC}"
+echo ""
+
+# 서버 확인
+echo -e "${YELLOW}[1/3] 서버 상태 확인 중...${NC}"
+if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null; then
+    echo -e "${RED}❌ 서버가 실행 중이지 않습니다. 먼저 서버를 시작하세요:${NC}"
+    echo -e "${YELLOW}   ./gradlew bootRun${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ 서버 정상 작동 중${NC}"
+echo ""
+
+# 데이터 상태 확인
+echo -e "${YELLOW}[2/3] 테스트 데이터 확인 중...${NC}"
+DATA_STATS=$(curl -s "${BASE_URL}/data-stats")
+USERS=$(echo $DATA_STATS | grep -o '"users":[0-9]*' | cut -d':' -f2)
+POSTS=$(echo $DATA_STATS | grep -o '"posts":[0-9]*' | cut -d':' -f2)
+COMMENTS=$(echo $DATA_STATS | grep -o '"comments":[0-9]*' | cut -d':' -f2)
+
+echo "   사용자: ${USERS}명, 포스트: ${POSTS}개, 댓글: ${COMMENTS}개"
+
+if [ "$USERS" = "0" ] || [ -z "$USERS" ]; then
+    echo -e "${YELLOW}⚠ 데이터가 없습니다. 테스트 데이터를 생성합니다...${NC}"
+    curl -X POST "${BASE_URL}/generate-data" -o /dev/null -s
+    echo -e "${GREEN}✓ 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글)${NC}"
+else
+    echo -e "${GREEN}✓ 테스트 데이터 존재${NC}"
+fi
+echo ""
+
+# 벤치마크 실행
+echo -e "${YELLOW}[3/3] 벤치마크 실행 중 (limit=${LIMIT})...${NC}"
+echo ""
+
+RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
+
+# 결과 파싱 및 출력
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e "${BLUE}         벤치마크 테스트 결과${NC}"
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo ""
+
+# 각 방법별 결과 추출
+for method in "nPlusOne" "fetchJoin" "entityGraph" "batchSize"; do
+    METHOD_DATA=$(echo $RESULT | grep -o "\"${method}\":{[^}]*}")
+
+    if [ ! -z "$METHOD_DATA" ]; then
+        EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
+        MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
+        QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
+        SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
+        DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
+
+        case $method in
+            "nPlusOne")
+                echo -e "${RED}N+1 Problem:${NC}"
+                ;;
+            "fetchJoin")
+                echo -e "${GREEN}Fetch Join:${NC}"
+                ;;
+            "entityGraph")
+                echo -e "${GREEN}Entity Graph:${NC}"
+                ;;
+            "batchSize")
+                echo -e "${YELLOW}Batch Size:${NC}"
+                ;;
+        esac
+
+        echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
+        echo ""
+    fi
+done
+
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo ""
+echo -e "${GREEN}✓ 벤치마크 완료!${NC}"
+echo -e "${YELLOW}📊 상세 리포트는 benchmark_results/ 디렉토리를 확인하세요.${NC}"
+echo ""
