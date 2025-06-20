@@ -225,10 +225,33 @@ public class BenchmarkService {
         benchmark.put("memoryUsedMB", result.getMemoryUsed());
         benchmark.put("dataSize", result.getDataSize());
         benchmark.put("timestamp", System.currentTimeMillis());
-        
-        log.info("{} - 실행시간: {}ms, 메모리: {}MB, 데이터 크기: {}",
-            method, result.getExecutionTime(), result.getMemoryUsed(), result.getDataSize());
-        
+
+        // JVM 메트릭 추가
+        benchmark.put("heapUsedBeforeMB", result.getHeapUsedBefore());
+        benchmark.put("heapUsedAfterMB", result.getHeapUsedAfter());
+        benchmark.put("heapMaxMB", result.getHeapMax());
+        benchmark.put("heapCommittedMB", result.getHeapCommitted());
+        benchmark.put("gcCount", result.getGcCount());
+        benchmark.put("gcTimeMs", result.getGcTime());
+
+        // 스레드 메트릭 추가
+        benchmark.put("threadCount", result.getThreadCount());
+        benchmark.put("peakThreadCount", result.getPeakThreadCount());
+        benchmark.put("poolSize", result.getPoolSize());
+        benchmark.put("activePoolThreads", result.getActivePoolThreads());
+        benchmark.put("queuedTasks", result.getQueuedTasks());
+
+        // 쿼리 메트릭 추가
+        benchmark.put("queryCount", result.getQueryCount());
+        benchmark.put("selectCount", result.getSelectCount());
+        benchmark.put("insertCount", result.getInsertCount());
+        benchmark.put("updateCount", result.getUpdateCount());
+        benchmark.put("deleteCount", result.getDeleteCount());
+
+        log.info("{} - 실행시간: {}ms, 메모리: {}MB, 쿼리: {}개 (SELECT: {}), 데이터 크기: {}",
+            method, result.getExecutionTime(), result.getMemoryUsed(),
+            result.getQueryCount(), result.getSelectCount(), result.getDataSize());
+
         return benchmark;
     }
 }
