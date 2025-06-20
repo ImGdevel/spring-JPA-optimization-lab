@@ -37,6 +37,13 @@ public class PerformanceResult {
     private int activePoolThreads;    // ThreadPool 활성 스레드 (사용 시)
     private int queuedTasks;          // ThreadPool 대기 작업 (사용 시)
 
+    // 데이터베이스 쿼리 메트릭
+    private int queryCount;           // 총 쿼리 실행 수
+    private int selectCount;          // SELECT 쿼리 수
+    private int insertCount;          // INSERT 쿼리 수
+    private int updateCount;          // UPDATE 쿼리 수
+    private int deleteCount;          // DELETE 쿼리 수
+
     // 실행 결과
     private Object result;
 }

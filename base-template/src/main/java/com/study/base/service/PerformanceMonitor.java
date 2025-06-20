@@ -1,5 +1,6 @@
 package com.study.base.service;
 
+import com.study.base.config.QueryCountInterceptor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -14,6 +15,8 @@ import java.util.function.Supplier;
  * - 힙 메모리 사용량 (used, max, committed)
  * - GC 실행 횟수 및 시간
  * - ThreadPool 상태 (선택적)
+ * - 데이터베이스 쿼리 카운트
+ * - Warmup 지원
  */
 @Component
 @Slf4j
@@ -23,15 +26,41 @@ public class PerformanceMonitor {
     private final List<GarbageCollectorMXBean> gcBeans = ManagementFactory.getGarbageCollectorMXBeans();
     private final ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
 
+    /**
+     * 기본 성능 측정 (warmup 없음, ThreadPool 없음)
+     */
     public <T> PerformanceResult measurePerformance(Supplier<T> operation) {
-        return measurePerformance(operation, null);
+        return measurePerformance(operation, null, 0);
     }
 
+    /**
+     * ThreadPool 포함 성능 측정
+     */
     public <T> PerformanceResult measurePerformance(Supplier<T> operation, ThreadPoolExecutor threadPool) {
+        return measurePerformance(operation, threadPool, 0);
+    }
+
+    /**
+     * Warmup 반복 포함 성능 측정
+     * @param operation 측정할 작업
+     * @param threadPool ThreadPool (선택적, null 가능)
+     * @param warmupIterations Warmup 반복 횟수 (0이면 warmup 없음)
+     */
+    public <T> PerformanceResult measurePerformance(Supplier<T> operation, ThreadPoolExecutor threadPool, int warmupIterations) {
+        // Warmup 실행
+        if (warmupIterations > 0) {
+            log.debug("Warmup 시작: {} 회", warmupIterations);
+            for (int i = 0; i < warmupIterations; i++) {
+                operation.get();
+            }
+            log.debug("Warmup 완료");
+        }
+
         // GC 실행으로 초기 상태 정리
         System.gc();
 
         // 측정 시작 전 메트릭 수집
+        QueryCountInterceptor.startMeasurement();
         long startTime = System.currentTimeMillis();
         MemoryUsage heapBefore = memoryBean.getHeapMemoryUsage();
         GcMetrics gcBefore = collectGcMetrics();
@@ -45,6 +74,7 @@ public class PerformanceMonitor {
         MemoryUsage heapAfter = memoryBean.getHeapMemoryUsage();
         GcMetrics gcAfter = collectGcMetrics();
         ThreadMetrics threadAfter = collectThreadMetrics(threadPool);
+        QueryCountInterceptor.QueryMetrics queryMetrics = QueryCountInterceptor.getMetrics();
 
         // 결과 계산
         long executionTime = endTime - startTime;
@@ -61,7 +91,7 @@ public class PerformanceMonitor {
         long gcCount = gcAfter.totalCount - gcBefore.totalCount;
         long gcTime = gcAfter.totalTime - gcBefore.totalTime;
 
-        return PerformanceResult.builder()
+        PerformanceResult performanceResult = PerformanceResult.builder()
             .executionTime(executionTime)
             .memoryUsed(Math.max(0, heapUsedDelta))
             .heapUsedBefore(heapUsedBefore)
@@ -75,9 +105,19 @@ public class PerformanceMonitor {
             .poolSize(threadAfter.poolSize)
             .activePoolThreads(threadAfter.activePoolThreads)
             .queuedTasks(threadAfter.queuedTasks)
+            .queryCount(queryMetrics.getTotalQueryCount())
+            .selectCount(queryMetrics.getSelectCount())
+            .insertCount(queryMetrics.getInsertCount())
+            .updateCount(queryMetrics.getUpdateCount())
+            .deleteCount(queryMetrics.getDeleteCount())
             .dataSize(dataSize)
             .result(result)
             .build();
+
+        // ThreadLocal 정리
+        QueryCountInterceptor.clear();
+
+        return performanceResult;
     }
 
     private GcMetrics collectGcMetrics() {

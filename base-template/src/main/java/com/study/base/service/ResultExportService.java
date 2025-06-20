@@ -72,7 +72,8 @@ public class ResultExportService {
 
                 String[] header = {
                     "Method", "ExecutionTime(ms)", "MemoryUsed(MB)", "HeapBefore(MB)", "HeapAfter(MB)",
-                    "HeapMax(MB)", "GC_Count", "GC_Time(ms)", "Threads", "DataSize", "Timestamp"
+                    "HeapMax(MB)", "GC_Count", "GC_Time(ms)", "Threads", "QueryCount", "SELECT", "INSERT",
+                    "UPDATE", "DELETE", "DataSize", "Timestamp"
                 };
                 csvWriter.writeNext(header);
                 for (Map.Entry<String, Object> entry : results.entrySet()) {
@@ -89,6 +90,11 @@ public class ResultExportService {
                         getOrDefault(benchmark, "gcCount", "0"),
                         getOrDefault(benchmark, "gcTime", "0"),
                         getOrDefault(benchmark, "threadCount", "0"),
+                        getOrDefault(benchmark, "queryCount", "0"),
+                        getOrDefault(benchmark, "selectCount", "0"),
+                        getOrDefault(benchmark, "insertCount", "0"),
+                        getOrDefault(benchmark, "updateCount", "0"),
+                        getOrDefault(benchmark, "deleteCount", "0"),
                         benchmark.get("dataSize").toString(),
                         benchmark.get("timestamp").toString()
                     };
@@ -115,8 +121,8 @@ public class ResultExportService {
                 writer.write("**생성 시간:** " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) + "\n\n");
 
                 writer.write("## 성능 비교 결과\n\n");
-                writer.write("| 방법 | 실행시간(ms) | 메모리 사용(MB) | Heap사용전/후(MB) | GC횟수 | GC시간(ms) | 스레드 | 데이터 개수 | 성능 지수 |\n");
-                writer.write("|------|-------------|----------------|------------------|--------|-----------|-------|------------|----------|\n");
+                writer.write("| 방법 | 실행시간(ms) | 메모리(MB) | Heap전/후(MB) | GC | 쿼리수 | SELECT | 데이터 | 성능지수 |\n");
+                writer.write("|------|-------------|-----------|---------------|-----|-------|--------|--------|----------|\n");
 
                 List<BenchmarkData> benchmarkList = new ArrayList<>();
 
@@ -134,19 +140,24 @@ public class ResultExportService {
                     long gcCount = getLongOrDefault(benchmark, "gcCount", 0);
                     long gcTime = getLongOrDefault(benchmark, "gcTime", 0);
                     int threadCount = getIntOrDefault(benchmark, "threadCount", 0);
+                    int queryCount = getIntOrDefault(benchmark, "queryCount", 0);
+                    int selectCount = getIntOrDefault(benchmark, "selectCount", 0);
 
-                    double performanceIndex = (double) executionTime + (memoryUsed * 10) + (gcTime * 2);
+                    // N+1 문제 페널티 추가 (쿼리 수가 데이터 크기보다 많으면 비효율)
+                    double queryPenalty = dataSize > 0 && queryCount > dataSize ? (queryCount - dataSize) * 5.0 : 0;
+                    double performanceIndex = (double) executionTime + (memoryUsed * 10) + (gcTime * 2) + queryPenalty;
 
                     benchmarkList.add(new BenchmarkData(method, executionTime, memoryUsed, dataSize, performanceIndex,
-                        heapBefore, heapAfter, gcCount, gcTime, threadCount));
+                        heapBefore, heapAfter, gcCount, gcTime, threadCount, queryCount, selectCount));
                 }
 
                 benchmarkList.sort((a, b) -> Double.compare(a.performanceIndex, b.performanceIndex));
 
                 for (BenchmarkData data : benchmarkList) {
-                    writer.write(String.format("| %s | %d | %d | %d/%d | %d | %d | %d | %d | %.2f |\n",
+                    String gcInfo = String.format("%d회/%dms", data.gcCount, data.gcTime);
+                    writer.write(String.format("| %s | %d | %d | %d/%d | %s | %d | %d | %d | %.2f |\n",
                         data.method, data.executionTime, data.memoryUsed, data.heapBefore, data.heapAfter,
-                        data.gcCount, data.gcTime, data.threadCount, data.dataSize, data.performanceIndex));
+                        gcInfo, data.queryCount, data.selectCount, data.dataSize, data.performanceIndex));
                 }
 
                 writer.write("\n## 성능 분석\n\n");
@@ -224,9 +235,12 @@ public class ResultExportService {
         final long gcCount;
         final long gcTime;
         final int threadCount;
+        final int queryCount;
+        final int selectCount;
 
         BenchmarkData(String method, long executionTime, long memoryUsed, int dataSize, double performanceIndex,
-                      long heapBefore, long heapAfter, long gcCount, long gcTime, int threadCount) {
+                      long heapBefore, long heapAfter, long gcCount, long gcTime, int threadCount,
+                      int queryCount, int selectCount) {
             this.method = method;
             this.executionTime = executionTime;
             this.memoryUsed = memoryUsed;
@@ -237,6 +251,8 @@ public class ResultExportService {
             this.gcCount = gcCount;
             this.gcTime = gcTime;
             this.threadCount = threadCount;
+            this.queryCount = queryCount;
+            this.selectCount = selectCount;
         }
     }
 }

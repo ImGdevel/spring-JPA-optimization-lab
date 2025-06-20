@@ -218,21 +218,39 @@ services:
   - Peak Thread Count: 최대 스레드 수
   - ThreadPool (사용 시): 풀 크기, 활성 스레드, 대기 작업 수
 
+### 데이터베이스 쿼리 메트릭 ⭐
+- **Query Count**: 총 실행된 쿼리 수
+- **SELECT Count**: SELECT 쿼리 수
+- **INSERT Count**: INSERT 쿼리 수
+- **UPDATE Count**: UPDATE 쿼리 수
+- **DELETE Count**: DELETE 쿼리 수
+
+**N+1 문제 자동 감지**: 쿼리 수가 데이터 개수보다 많으면 성능 지수에 페널티 부여
+
 ### 성능 지수
-- 계산식: `실행시간 + (메모리사용량 × 10) + (GC시간 × 2)`
+- 계산식: `실행시간 + (메모리사용량 × 10) + (GC시간 × 2) + N+1 페널티`
+- N+1 페널티: `(쿼리수 - 데이터수) × 5` (쿼리수 > 데이터수인 경우)
 - 성능 지수가 낮을수록 더 좋은 성능
 
-### ThreadPool 모니터링 (선택적)
-ThreadPool을 사용하는 경우, `measurePerformance` 메서드에 ThreadPoolExecutor를 전달하여 추가 메트릭을 수집할 수 있습니다:
+### Warmup 지원
+JIT 컴파일 효과를 배제하고 정확한 측정을 위한 사전 실행:
 
 ```java
-// ThreadPool 사용 예시
+// Warmup 3회 후 측정
+PerformanceResult result = performanceMonitor.measurePerformance(() -> {
+    return repository.findAll();
+}, null, 3);  // 3번 warmup 실행
+```
+
+### ThreadPool 모니터링 (선택적)
+ThreadPool을 사용하는 경우:
+
+```java
 ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(10);
 
 PerformanceResult result = performanceMonitor.measurePerformance(() -> {
-    // 작업 수행
     return repository.findAll();
-}, executor);
+}, executor, 2);  // executor 포함, warmup 2회
 
 // 결과에 poolSize, activePoolThreads, queuedTasks 포함됨
 ```
