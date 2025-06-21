@@ -35,16 +35,18 @@ public class ResultExportService {
     public static void saveBenchmarkResults(Map<String, Object> results, String reportTitle) {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
 
-        File dir = new File(RESULTS_DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
+        // benchmark_results/날짜_시간/ 형식의 디렉토리 생성
+        File baseDir = new File(RESULTS_DIR);
+        File resultDir = new File(baseDir, timestamp);
+        if (!resultDir.exists()) {
+            resultDir.mkdirs();
         }
 
-        saveAsJson(results, timestamp);
-        saveAsCsv(results, timestamp);
-        generatePerformanceReport(results, timestamp, reportTitle);
+        saveAsJson(results, resultDir);
+        saveAsCsv(results, resultDir);
+        generatePerformanceReport(results, resultDir, reportTitle);
 
-        log.info("벤치마크 결과 저장 완료: {}", timestamp);
+        log.info("벤치마크 결과 저장 완료: {}", resultDir.getAbsolutePath());
     }
 
     /**
@@ -54,9 +56,9 @@ public class ResultExportService {
         saveBenchmarkResults(results, "성능 벤치마크 리포트");
     }
 
-    private static void saveAsJson(Map<String, Object> results, String timestamp) {
+    private static void saveAsJson(Map<String, Object> results, File resultDir) {
         try {
-            File jsonFile = new File(RESULTS_DIR, "benchmark_" + timestamp + ".json");
+            File jsonFile = new File(resultDir, "benchmark.json");
             objectMapper.writeValue(jsonFile, results);
             log.info("JSON 결과 저장: {}", jsonFile.getAbsolutePath());
         } catch (IOException e) {
@@ -64,9 +66,9 @@ public class ResultExportService {
         }
     }
 
-    private static void saveAsCsv(Map<String, Object> results, String timestamp) {
+    private static void saveAsCsv(Map<String, Object> results, File resultDir) {
         try {
-            File csvFile = new File(RESULTS_DIR, "benchmark_" + timestamp + ".csv");
+            File csvFile = new File(resultDir, "benchmark.csv");
             try (FileWriter fileWriter = new FileWriter(csvFile);
                  CSVWriter csvWriter = new CSVWriter(fileWriter)) {
 
@@ -112,9 +114,9 @@ public class ResultExportService {
         return value != null ? value.toString() : defaultValue;
     }
 
-    private static void generatePerformanceReport(Map<String, Object> results, String timestamp, String reportTitle) {
+    private static void generatePerformanceReport(Map<String, Object> results, File resultDir, String reportTitle) {
         try {
-            File reportFile = new File(RESULTS_DIR, "performance_report_" + timestamp + ".md");
+            File reportFile = new File(resultDir, "performance_report.md");
             try (FileWriter writer = new FileWriter(reportFile)) {
 
                 writer.write("# " + reportTitle + "\n\n");
