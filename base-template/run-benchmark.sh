@@ -21,30 +21,27 @@ echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
 echo -e "${BLUE}================================${NC}"
 echo ""
 
-# [1/4] Docker MySQL 시작
-echo -e "${YELLOW}[1/4]${NC} Docker MySQL 시작 중..."
-docker-compose up -d mysql
+# [1/4] Docker PostgreSQL 시작
+echo -e "${YELLOW}[1/4]${NC} Docker PostgreSQL 시작 중..."
+docker-compose up -d postgres
 if [ $? -ne 0 ]; then
     echo -e "${RED}[X] Docker 시작 실패${NC}"
     exit 1
 fi
-echo -e "${GREEN}[OK] MySQL 컨테이너 시작 완료${NC}"
+echo -e "${GREEN}[OK] PostgreSQL 컨테이너 시작 완료${NC}"
 
-# MySQL health check
-echo -e "${CYAN}[i] MySQL 준비 상태 확인 중...${NC}"
+# PostgreSQL health check
+echo -e "${CYAN}[i] PostgreSQL 준비 상태 확인 중...${NC}"
 WAIT_COUNT=0
-while ! docker exec test-mysql mysqladmin ping -h localhost -uroot -p1234 --silent 2>/dev/null; do
+while ! docker exec test-postgres pg_isready -U testuser -d testdb --quiet 2>/dev/null; do
     WAIT_COUNT=$((WAIT_COUNT + 1))
     if [ $WAIT_COUNT -ge 60 ]; then
-        echo -e "${RED}[X] MySQL 시작 시간 초과 (60초)${NC}"
+        echo -e "${RED}[X] PostgreSQL 시작 시간 초과 (60초)${NC}"
         exit 1
     fi
     sleep 1
 done
-echo -e "${GREEN}[OK] MySQL 준비 완료 (${WAIT_COUNT}초 소요)${NC}"
-
-# testdb 생성
-docker exec test-mysql mysql -uroot -p1234 -e "CREATE DATABASE IF NOT EXISTS testdb;" 2>/dev/null
+echo -e "${GREEN}[OK] PostgreSQL 준비 완료 (${WAIT_COUNT}초 소요)${NC}"
 echo ""
 
 # [2/4] Spring Boot 서버 시작
