@@ -22,7 +22,7 @@ echo -e "${BLUE}================================${NC}"
 echo ""
 
 # [1/4] Docker PostgreSQL 시작
-echo -e "${YELLOW}[1/4]${NC} Docker PostgreSQL 시작 중..."
+echo -e "${YELLOW}[1/4]${NC} Docker PostgreSQL 시작 중"
 docker-compose up -d postgres
 if [ $? -ne 0 ]; then
     echo -e "${RED}[X] Docker 시작 실패${NC}"
@@ -31,7 +31,7 @@ fi
 echo -e "${GREEN}[OK] PostgreSQL 컨테이너 시작 완료${NC}"
 
 # PostgreSQL health check
-echo -e "${CYAN}[i] PostgreSQL 준비 상태 확인 중...${NC}"
+echo -e "${CYAN}[i] PostgreSQL 준비 상태 확인 중${NC}"
 WAIT_COUNT=0
 while ! docker exec test-postgres pg_isready -U testuser -d testdb --quiet 2>/dev/null; do
     WAIT_COUNT=$((WAIT_COUNT + 1))
@@ -45,7 +45,7 @@ echo -e "${GREEN}[OK] PostgreSQL 준비 완료 (${WAIT_COUNT}초 소요)${NC}"
 echo ""
 
 # [2/4] Spring Boot 서버 시작
-echo -e "${YELLOW}[2/4]${NC} Spring Boot 서버 시작 중..."
+echo -e "${YELLOW}[2/4]${NC} Spring Boot 서버 시작 중"
 
 # 서버가 이미 실행 중인지 확인
 if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null 2>&1; then
@@ -53,7 +53,7 @@ if ! curl -s --connect-timeout 3 "${BASE_URL}/data-stats" > /dev/null 2>&1; then
     ./gradlew bootRun -x test > /dev/null 2>&1 &
 
     # 서버 health check
-    echo -e "${CYAN}[i] 서버 준비 상태 확인 중...${NC}"
+    echo -e "${CYAN}[i] 서버 준비 상태 확인 중${NC}"
     SERVER_WAIT=0
     while ! curl -s --connect-timeout 2 "${BASE_URL}/data-stats" > /dev/null 2>&1; do
         SERVER_WAIT=$((SERVER_WAIT + 1))
@@ -70,7 +70,7 @@ fi
 echo ""
 
 # [3/4] 테스트 데이터 확인/생성
-echo -e "${YELLOW}[3/4]${NC} 테스트 데이터 확인 중..."
+echo -e "${YELLOW}[3/4]${NC} 테스트 데이터 확인 중"
 DATA_STATS=$(curl -s "${BASE_URL}/data-stats")
 USERS=$(echo $DATA_STATS | grep -o '"users":[0-9]*' | cut -d':' -f2)
 POSTS=$(echo $DATA_STATS | grep -o '"posts":[0-9]*' | cut -d':' -f2)
@@ -79,7 +79,7 @@ COMMENTS=$(echo $DATA_STATS | grep -o '"comments":[0-9]*' | cut -d':' -f2)
 echo "   사용자: ${USERS}명, 포스트: ${POSTS}개, 댓글: ${COMMENTS}개"
 
 if [ "$USERS" = "0" ] || [ -z "$USERS" ]; then
-    echo -e "${CYAN}[i] 테스트 데이터 생성 중...${NC}"
+    echo -e "${CYAN}[i] 테스트 데이터 생성 중${NC}"
     curl -X POST "${BASE_URL}/generate-data" -o /dev/null -s
     echo -e "${GREEN}[OK] 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글)${NC}"
 else
@@ -88,7 +88,7 @@ fi
 echo ""
 
 # [4/4] 벤치마크 실행
-echo -e "${YELLOW}[4/4]${NC} 벤치마크 실행 중 (limit=${LIMIT})..."
+echo -e "${YELLOW}[4/4]${NC} 벤치마크 실행 중 (limit=${LIMIT})"
 echo ""
 
 RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
@@ -165,7 +165,7 @@ echo ""
 
 # 정리 작업
 echo -e "${YELLOW}정리 작업${NC}"
-echo -e "${CYAN}[i] 서버 종료 중...${NC}"
+echo -e "${CYAN}[i] 서버 종료 중${NC}"
 SERVER_PID=$(lsof -ti:${PORT} 2>/dev/null)
 if [ ! -z "$SERVER_PID" ]; then
     kill -9 $SERVER_PID 2>/dev/null
