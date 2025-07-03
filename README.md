@@ -7,6 +7,7 @@
 | No | 연구 주제 | 설명 | 실험 일자 | 문서 |
 |----|----------|------|----------|------|
 | 1 | N+1 Problem | JPA N+1 문제 분석 및 해결 방법 성능 비교 | 2025-06-24 | [환경 구성](1.%20n-plus-one-problem/환경_구성.md) · [실험 결과](1.%20n-plus-one-problem/실험_결과.md) |
+| 2 | Concurrency Control | Optimistic vs Pessimistic Lock vs 원자적 UPDATE 성능 비교 | 2025-07-03 | [환경 구성](2.%20concurrency-control-comparison/환경_구성.md) · [실험 결과](2.%20concurrency-control-comparison/실험_결과.md) |
 
 ## 프로젝트 구조
 
@@ -15,6 +16,9 @@ Spring Boot + JPA 기반 성능 테스트를 위한 기본 템플릿
 
 ### 1. n-plus-one-problem
 JPA N+1 문제 분석 및 해결 방법 성능 비교 연구
+
+### 2. concurrency-control-comparison
+동시성 제어 메커니즘별 성능 및 데이터 정합성 비교 연구
 
 ## 기술 스택
 
