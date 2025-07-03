@@ -1,5 +1,6 @@
 package com.study.concurrency.service;
 
+import com.study.concurrency.entity.Post;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -21,21 +22,24 @@ public class ConcurrencyTestService {
 
     private final ViewCountService viewCountService;
     private final LikeService likeService;
+    private final DataGenerationService dataGenerationService;
 
     /**
      * 조회수 증가 동시성 테스트
      *
-     * @param postId 테스트할 포스트 ID
      * @param concurrentUsers 동시 요청 수
      * @param method 테스트할 방법 (optimistic, pessimistic, atomic)
      * @return 테스트 결과
      */
-    public ConcurrencyTestResult testViewCountIncrement(Long postId, int concurrentUsers, String method) {
-        log.info("=== 조회수 동시성 테스트 시작 ===");
-        log.info("포스트 ID: {}, 동시 요청 수: {}, 방법: {}", postId, concurrentUsers, method);
+    public ConcurrencyTestResult testViewCountIncrement(int concurrentUsers, String method) {
+        Post testPost = dataGenerationService.createTestPost();
+        final Long testPostId = testPost.getId();
+
+        log.info("=== 조회수 동시성 테스트 시작 (새로운 Post 사용) ===");
+        log.info("새로운 테스트 포스트 ID: {}, 동시 요청 수: {}, 방법: {}", testPostId, concurrentUsers, method);
 
         // 초기 조회수
-        Long initialCount = viewCountService.getViewCount(postId);
+        Long initialCount = viewCountService.getViewCount(testPostId);
         log.info("초기 조회수: {}", initialCount);
 
         // 동시 요청 실행
@@ -45,7 +49,7 @@ public class ConcurrencyTestService {
         AtomicInteger failureCount = new AtomicInteger(0);
 
         for (int i = 0; i < concurrentUsers; i++) {
-            CompletableFuture<Boolean> future = executeViewCountIncrement(postId, method);
+            CompletableFuture<Boolean> future = executeViewCountIncrement(testPostId, method);
             future.thenAccept(success -> {
                 if (success) {
                     successCount.incrementAndGet();
@@ -61,7 +65,7 @@ public class ConcurrencyTestService {
         long endTime = System.currentTimeMillis();
 
         // 최종 조회수
-        Long finalCount = viewCountService.getViewCount(postId);
+        Long finalCount = viewCountService.getViewCount(testPostId);
         long actualIncrement = finalCount - initialCount;
 
         // 결과 생성
@@ -84,17 +88,20 @@ public class ConcurrencyTestService {
     /**
      * 좋아요 추가 동시성 테스트
      *
-     * @param postId 테스트할 포스트 ID
+     * @param postId 컨트롤러에서 받은 포스트 ID (무시됨)
      * @param concurrentUsers 동시 요청 수
      * @param method 테스트할 방법 (optimistic, pessimistic, atomic)
      * @return 테스트 결과
      */
     public ConcurrencyTestResult testLikeAddition(Long postId, int concurrentUsers, String method) {
-        log.info("=== 좋아요 추가 동시성 테스트 시작 ===");
-        log.info("포스트 ID: {}, 동시 요청 수: {}, 방법: {}", postId, concurrentUsers, method);
+        Post testPost = dataGenerationService.createTestPost();
+        final Long testPostId = testPost.getId();
+
+        log.info("=== 좋아요 추가 동시성 테스트 시작 (새로운 Post 사용) ===");
+        log.info("기존 포스트 ID 무시: {}, 새로운 테스트 포스트 ID: {}, 동시 요청 수: {}, 방법: {}", postId, testPostId, concurrentUsers, method);
 
         // 초기 좋아요 수
-        Long initialCount = likeService.getLikeCount(postId);
+        Long initialCount = likeService.getLikeCount(testPostId);
         log.info("초기 좋아요 수: {}", initialCount);
 
         // 동시 요청 실행
@@ -105,7 +112,7 @@ public class ConcurrencyTestService {
 
         for (int i = 0; i < concurrentUsers; i++) {
             Long userId = (long) (i + 1);
-            CompletableFuture<Boolean> future = executeLikeAddition(userId, postId, method);
+            CompletableFuture<Boolean> future = executeLikeAddition(userId, testPostId, method);
             future.thenAccept(success -> {
                 if (success) {
                     successCount.incrementAndGet();
@@ -121,11 +128,11 @@ public class ConcurrencyTestService {
         long endTime = System.currentTimeMillis();
 
         // 최종 좋아요 수
-        Long finalCount = likeService.getLikeCount(postId);
+        Long finalCount = likeService.getLikeCount(testPostId);
         long actualIncrement = finalCount - initialCount;
 
         // 데이터 정합성 검증
-        boolean isIntegrity = likeService.verifyLikeCountIntegrity(postId);
+        boolean isIntegrity = likeService.verifyLikeCountIntegrity(testPostId);
 
         // 결과 생성
         ConcurrencyTestResult result = ConcurrencyTestResult.builder()

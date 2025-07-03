@@ -29,30 +29,20 @@ public class DataGenerationService {
     /**
      * 동시성 테스트용 데이터 생성
      * - 사용자: 1000명 (동시 요청을 시뮬레이션)
-     * - 게시글: 10개 (테스트 대상)
-     * - 댓글: 각 게시글당 10개
      */
     @Transactional
     public void generateLargeDataSet() {
-        log.info("=== 동시성 테스트용 데이터 생성 시작 ===");
+        log.info("=== 동시성 테스트용 사용자 데이터 생성 시작 ===");
 
         long startTime = System.currentTimeMillis();
 
         // 동시 요청을 시뮬레이션할 사용자들
-        List<User> users = generateUsers(1000);
+        generateUsers(1000);
         log.info("사용자 1,000명 생성 완료");
-
-        // 동시성 테스트 대상이 될 게시글들 (소수 생성)
-        List<Post> posts = generatePosts(users, 10);
-        log.info("게시글 10개 생성 완료");
-
-        // 각 게시글에 댓글 추가
-        generateComments(users, posts, 100);
-        log.info("댓글 100개 생성 완료 (각 게시글당 10개)");
 
         long endTime = System.currentTimeMillis();
         log.info("=== 테스트 데이터 생성 완료: {}ms ===", endTime - startTime);
-        log.info("동시성 테스트는 postId=1 (또는 다른 ID)에 대해 여러 사용자가 동시에 조회수/좋아요를 증가시키는 방식으로 진행됩니다");
+        log.info("벤치마크 테스트는 이제 각 테스트 실행 시 동적으로 게시글을 생성합니다.");
     }
 
     private List<User> generateUsers(int count) {
@@ -79,78 +69,6 @@ public class DataGenerationService {
         }
         
         return userRepository.findAll();
-    }
-
-    private List<Post> generatePosts(List<User> users, int count) {
-        List<Post> posts = new ArrayList<>();
-        
-        for (int i = 1; i <= count; i++) {
-            User randomUser = users.get(random.nextInt(users.size()));
-            
-            Post post = Post.builder()
-                    .user(randomUser)
-                    .title(generateTitle(i))
-                    .content(generateLongText("게시글 내용", 500, 2000))
-                    .createdAt(LocalDateTime.now().minusDays(random.nextInt(365)))
-                    .build();
-            posts.add(post);
-            
-            if (i % 100 == 0) {
-                postRepository.saveAll(posts);
-                posts.clear();
-                log.info("게시글 {}개 저장 완료", i);
-            }
-        }
-        
-        if (!posts.isEmpty()) {
-            postRepository.saveAll(posts);
-        }
-        
-        return postRepository.findAll();
-    }
-
-    private void generateComments(List<User> users, List<Post> posts, int count) {
-        List<Comment> comments = new ArrayList<>();
-        
-        for (int i = 1; i <= count; i++) {
-            User randomUser = users.get(random.nextInt(users.size()));
-            Post randomPost = posts.get(random.nextInt(posts.size()));
-            
-            Comment comment = Comment.builder()
-                    .user(randomUser)
-                    .post(randomPost)
-                    .content(generateLongText("댓글 내용", 50, 500))
-                    .createdAt(LocalDateTime.now().minusDays(random.nextInt(365)))
-                    .build();
-            comments.add(comment);
-            
-            if (i % 100 == 0) {
-                commentRepository.saveAll(comments);
-                comments.clear();
-                log.info("댓글 {}개 저장 완료", i);
-            }
-        }
-        
-        if (!comments.isEmpty()) {
-            commentRepository.saveAll(comments);
-        }
-    }
-
-    private String generateTitle(int index) {
-        String[] subjects = {
-            "Spring Boot", "JPA", "데이터베이스 최적화", "N+1 문제", "성능 튜닝",
-            "마이크로서비스", "클라우드 아키텍처", "DevOps", "테스트 전략", "코드 리뷰"
-        };
-        
-        String[] actions = {
-            "완벽 가이드", "실무 적용기", "성능 개선 사례", "트러블슈팅", "베스트 프랙티스",
-            "심화 학습", "실전 프로젝트", "성능 분석", "최적화 방법", "장애 대응"
-        };
-        
-        String subject = subjects[random.nextInt(subjects.length)];
-        String action = actions[random.nextInt(actions.length)];
-        
-        return String.format("[%05d] %s %s - 상세한 설명과 실무 경험을 바탕으로 한 깊이 있는 분석", index, subject, action);
     }
 
     private String generateLongText(String prefix, int minLength, int maxLength) {
@@ -205,5 +123,28 @@ public class DataGenerationService {
 
     public long getCommentCount() {
         return commentRepository.count();
+    }
+
+    @Transactional
+    public Post createTestPost() {
+        // 테스트에 사용할 기본 사용자 조회 또는 생성
+        User user = userRepository.findById(1L).orElseGet(() -> {
+            User newUser = User.builder()
+                    .username("testuser001")
+                    .password("password")
+                    .role("USER")
+                    .build();
+            return userRepository.save(newUser);
+        });
+
+        // 새로운 게시글 생성
+        Post post = Post.builder()
+                .user(user)
+                .title("동시성 테스트용 게시글")
+                .content("이 게시글은 동시성 테스트를 위해 동적으로 생성되었습니다.")
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        return postRepository.save(post);
     }
 }

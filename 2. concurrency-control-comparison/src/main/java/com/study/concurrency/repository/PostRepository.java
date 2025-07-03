@@ -49,22 +49,25 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     /**
      * 조회수를 원자적으로 증가시키는 쿼리
+     * clearAutomatically = true: 쿼리 실행 후 영속성 컨텍스트를 자동으로 clear
      */
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.id = :id")
     int incrementViewCount(@Param("id") Long id);
 
     /**
      * 좋아요 수를 원자적으로 증가시키는 쿼리
+     * clearAutomatically = true: 쿼리 실행 후 영속성 컨텍스트를 자동으로 clear
      */
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("UPDATE Post p SET p.likeCount = p.likeCount + 1 WHERE p.id = :id")
     int incrementLikeCount(@Param("id") Long id);
 
     /**
      * 좋아요 수를 원자적으로 감소시키는 쿼리
+     * clearAutomatically = true: 쿼리 실행 후 영속성 컨텍스트를 자동으로 clear
      */
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("UPDATE Post p SET p.likeCount = p.likeCount - 1 WHERE p.id = :id AND p.likeCount > 0")
     int decrementLikeCount(@Param("id") Long id);
 }

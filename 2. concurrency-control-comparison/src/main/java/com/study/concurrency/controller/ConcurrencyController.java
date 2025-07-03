@@ -91,14 +91,14 @@ public class ConcurrencyController {
      */
     @PostMapping("/test/view-count")
     public Map<String, Object> testViewCount(
-        @RequestParam Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers,
         @RequestParam(defaultValue = "atomic") String method
     ) {
-        log.info("조회수 동시성 테스트 요청: postId={}, users={}, method={}", postId, concurrentUsers, method);
+        log.info("조회수 동시성 테스트 요청: users={}, method={}", concurrentUsers, method);
 
+        // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
         ConcurrencyTestService.ConcurrencyTestResult result =
-            concurrencyTestService.testViewCountIncrement(postId, concurrentUsers, method);
+            concurrencyTestService.testViewCountIncrement(concurrentUsers, method);
 
         return convertTestResultToMap(result);
     }
@@ -108,14 +108,14 @@ public class ConcurrencyController {
      */
     @PostMapping("/test/like")
     public Map<String, Object> testLike(
-        @RequestParam Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers,
         @RequestParam(defaultValue = "atomic") String method
     ) {
-        log.info("좋아요 동시성 테스트 요청: postId={}, users={}, method={}", postId, concurrentUsers, method);
+        log.info("좋아요 동시성 테스트 요청: users={}, method={}", concurrentUsers, method);
 
+        // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
         ConcurrencyTestService.ConcurrencyTestResult result =
-            concurrencyTestService.testLikeAddition(postId, concurrentUsers, method);
+            concurrencyTestService.testLikeAddition(0L, concurrentUsers, method);
 
         return convertTestResultToMap(result);
     }
@@ -125,10 +125,9 @@ public class ConcurrencyController {
      */
     @PostMapping("/test/view-count/all")
     public Map<String, Object> testAllViewCountMethods(
-        @RequestParam Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers
     ) {
-        log.info("전체 조회수 동시성 테스트 요청: postId={}, users={}", postId, concurrentUsers);
+        log.info("전체 조회수 동시성 테스트 요청: users={}", concurrentUsers);
 
         Map<String, Object> results = new HashMap<>();
 
@@ -139,8 +138,9 @@ public class ConcurrencyController {
                 // 초기화를 위한 대기
                 Thread.sleep(1000);
 
+                // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
                 ConcurrencyTestService.ConcurrencyTestResult result =
-                    concurrencyTestService.testViewCountIncrement(postId, concurrentUsers, method);
+                    concurrencyTestService.testViewCountIncrement(concurrentUsers, method);
                 results.put(method, convertTestResultToMap(result));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -156,10 +156,9 @@ public class ConcurrencyController {
      */
     @PostMapping("/test/like/all")
     public Map<String, Object> testAllLikeMethods(
-        @RequestParam Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers
     ) {
-        log.info("전체 좋아요 동시성 테스트 요청: postId={}, users={}", postId, concurrentUsers);
+        log.info("전체 좋아요 동시성 테스트 요청: users={}", concurrentUsers);
 
         Map<String, Object> results = new HashMap<>();
 
@@ -170,8 +169,9 @@ public class ConcurrencyController {
                 // 초기화를 위한 대기
                 Thread.sleep(1000);
 
+                // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
                 ConcurrencyTestService.ConcurrencyTestResult result =
-                    concurrencyTestService.testLikeAddition(postId, concurrentUsers, method);
+                    concurrencyTestService.testLikeAddition(0L, concurrentUsers, method);
                 results.put(method, convertTestResultToMap(result));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -256,12 +256,11 @@ public class ConcurrencyController {
      */
     @PostMapping("/run-all-benchmarks")
     public Map<String, Object> runAllBenchmarks(
-        @RequestParam(defaultValue = "1") Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers
     ) {
         log.info("========================================");
         log.info("=== 전체 벤치마크 실행 시작 ===");
-        log.info("포스트 ID: {}, 동시 요청 수: {}", postId, concurrentUsers);
+        log.info("동시 요청 수: {}", concurrentUsers);
         log.info("========================================");
 
         Map<String, Object> allResults = new HashMap<>();
@@ -277,8 +276,9 @@ public class ConcurrencyController {
                 Thread.sleep(1000);  // 각 테스트 간 대기
                 log.info("  [{}] 조회수 테스트 시작...", method.toUpperCase());
 
+                // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
                 ConcurrencyTestService.ConcurrencyTestResult result =
-                    concurrencyTestService.testViewCountIncrement(postId, concurrentUsers, method);
+                    concurrencyTestService.testViewCountIncrement(concurrentUsers, method);
 
                 log.info("  [{}] 완료 - 실행시간: {}ms, 성공률: {}, 정합성: {}",
                     method.toUpperCase(),
@@ -305,8 +305,9 @@ public class ConcurrencyController {
                 Thread.sleep(1000);  // 각 테스트 간 대기
                 log.info("  [{}] 좋아요 테스트 시작...", method.toUpperCase());
 
+                // postId는 서비스 레이어에서 동적으로 생성되므로 0L과 같은 임의의 값을 전달합니다.
                 ConcurrencyTestService.ConcurrencyTestResult result =
-                    concurrencyTestService.testLikeAddition(postId, concurrentUsers, method);
+                    concurrencyTestService.testLikeAddition(0L, concurrentUsers, method);
 
                 log.info("  [{}] 완료 - 실행시간: {}ms, 성공률: {}, 정합성: {}",
                     method.toUpperCase(),

@@ -2,9 +2,10 @@ package com.study.concurrency.service;
 
 import com.study.concurrency.entity.Post;
 import com.study.concurrency.entity.PostLike;
+import com.study.concurrency.entity.User;
 import com.study.concurrency.repository.PostLikeRepository;
 import com.study.concurrency.repository.PostRepository;
-import lombok.RequiredArgsConstructor;
+import com.study.concurrency.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -14,13 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class LikeService {
 
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
-    private static final int MAX_RETRY = 5;
+    private final UserRepository userRepository;
+    private static final int MAX_RETRY = 3; // 재시도 횟수
+
+    public LikeService(PostRepository postRepository, PostLikeRepository postLikeRepository,
+                       UserRepository userRepository) {
+        this.postRepository = postRepository;
+        this.postLikeRepository = postLikeRepository;
+        this.userRepository = userRepository;
+    }
 
     /**
      * Optimistic Lock을 사용한 좋아요 추가
@@ -34,23 +42,21 @@ public class LikeService {
 
         while (retryCount < MAX_RETRY) {
             try {
-                // 이미 좋아요가 있는지 확인
-                if (postLikeRepository.existsByUserIdAndPostId(userId, postId)) {
-                    log.debug("Optimistic Lock - 이미 좋아요 존재: userId={}, postId={}", userId, postId);
-                    return false;
-                }
+                User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
                 Post post = postRepository.findById(postId)
                     .orElseThrow(() -> new IllegalArgumentException("Post not found: " + postId));
 
-                // PostLike 엔티티 생성
+                // PostLike 엔티티 생성 - DB 유니크 제약에 의존
                 PostLike postLike = PostLike.builder()
-                    .user(post.getUser()) // 실제로는 UserRepository에서 조회해야 하지만 간소화
+                    .user(user)
                     .post(post)
                     .createdAt(LocalDateTime.now())
                     .build();
 
-                postLikeRepository.save(postLike);
+                // INSERT 시도 - 유니크 제약으로 중복 방지
+                postLikeRepository.saveAndFlush(postLike);
 
                 // Post의 likeCount 증가
                 post.setLikeCount(post.getLikeCount() + 1);
@@ -69,7 +75,7 @@ public class LikeService {
                 }
 
                 try {
-                    Thread.sleep(10);
+                    Thread.sleep(50);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     return false;
@@ -92,23 +98,21 @@ public class LikeService {
     @Transactional
     public boolean addLikeWithPessimisticLock(Long userId, Long postId) {
         try {
-            // 이미 좋아요가 있는지 확인
-            if (postLikeRepository.existsByUserIdAndPostId(userId, postId)) {
-                log.debug("Pessimistic Lock - 이미 좋아요 존재: userId={}, postId={}", userId, postId);
-                return false;
-            }
+            User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
             Post post = postRepository.findByIdWithPessimisticLock(postId)
                 .orElseThrow(() -> new IllegalArgumentException("Post not found: " + postId));
 
-            // PostLike 엔티티 생성
+            // PostLike 엔티티 생성 - DB 유니크 제약에 의존
             PostLike postLike = PostLike.builder()
-                .user(post.getUser())
+                .user(user)
                 .post(post)
                 .createdAt(LocalDateTime.now())
                 .build();
 
-            postLikeRepository.save(postLike);
+            // INSERT 시도 - 유니크 제약으로 중복 방지
+            postLikeRepository.saveAndFlush(postLike);
 
             // Post의 likeCount 증가
             post.setLikeCount(post.getLikeCount() + 1);
@@ -119,6 +123,7 @@ public class LikeService {
 
         } catch (DataIntegrityViolationException e) {
             log.warn("Pessimistic Lock - 유니크 제약 위반: userId={}, postId={}", userId, postId);
+            // 예외를 잡아서 false 반환 - 트랜잭션은 정상적으로 롤백됨
             return false;
         } catch (Exception e) {
             log.error("Pessimistic Lock - 좋아요 추가 실패: userId={}, postId={}, error={}", userId, postId, e.getMessage());
@@ -130,27 +135,26 @@ public class LikeService {
      * 원자적 업데이트를 사용한 좋아요 추가
      * - PostLike INSERT (유니크 제약으로 중복 방지)
      * - Post.likeCount를 DB 단일 UPDATE로 증가
+     * - 가장 빠르고 안전한 방법
      */
     @Transactional
     public boolean addLikeWithAtomicUpdate(Long userId, Long postId) {
         try {
-            // 이미 좋아요가 있는지 확인
-            if (postLikeRepository.existsByUserIdAndPostId(userId, postId)) {
-                log.debug("Atomic Update - 이미 좋아요 존재: userId={}, postId={}", userId, postId);
-                return false;
-            }
+            User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
             Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new IllegalArgumentException("Post not found: " + postId));
 
-            // PostLike 엔티티 생성
+            // PostLike 엔티티 생성 - DB 유니크 제약에 의존
             PostLike postLike = PostLike.builder()
-                .user(post.getUser())
+                .user(user)
                 .post(post)
                 .createdAt(LocalDateTime.now())
                 .build();
 
-            postLikeRepository.save(postLike);
+            // INSERT 시도 - 유니크 제약으로 중복 방지
+            postLikeRepository.saveAndFlush(postLike);
 
             // Post의 likeCount를 원자적으로 증가
             int updated = postRepository.incrementLikeCount(postId);
@@ -160,11 +164,12 @@ public class LikeService {
                 return true;
             } else {
                 log.warn("Atomic Update - likeCount 증가 실패: userId={}, postId={}", userId, postId);
-                return false;
+                // PostLike는 추가되었지만 카운트가 증가하지 않은 경우, 데이터 불일치가 발생하므로 예외를 던져 롤백시킵니다.
+                throw new IllegalStateException("likeCount update failed but PostLike was created. Transaction will be rolled back.");
             }
 
         } catch (DataIntegrityViolationException e) {
-            log.warn("Atomic Update - 유니크 제약 위반: userId={}, postId={}", userId, postId);
+            log.warn("Atomic Update - 유니크 제약 위반 (중복 좋아요): userId={}, postId={}", userId, postId);
             return false;
         } catch (Exception e) {
             log.error("Atomic Update - 좋아요 추가 실패: userId={}, postId={}, error={}", userId, postId, e.getMessage());
