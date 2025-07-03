@@ -26,23 +26,33 @@ public class DataGenerationService {
     private final CommentRepository commentRepository;
     private final Random random = new Random();
 
+    /**
+     * 동시성 테스트용 데이터 생성
+     * - 사용자: 1000명 (동시 요청을 시뮬레이션)
+     * - 게시글: 10개 (테스트 대상)
+     * - 댓글: 각 게시글당 10개
+     */
     @Transactional
     public void generateLargeDataSet() {
-        log.info("대용량 테스트 데이터 생성 시작");
-        
+        log.info("=== 동시성 테스트용 데이터 생성 시작 ===");
+
         long startTime = System.currentTimeMillis();
-        
+
+        // 동시 요청을 시뮬레이션할 사용자들
         List<User> users = generateUsers(1000);
         log.info("사용자 1,000명 생성 완료");
-        
-        List<Post> posts = generatePosts(users, 10000);
-        log.info("게시글 10,000개 생성 완료");
-        
-        generateComments(users, posts, 50000);
-        log.info("댓글 50,000개 생성 완료");
-        
+
+        // 동시성 테스트 대상이 될 게시글들 (소수 생성)
+        List<Post> posts = generatePosts(users, 10);
+        log.info("게시글 10개 생성 완료");
+
+        // 각 게시글에 댓글 추가
+        generateComments(users, posts, 100);
+        log.info("댓글 100개 생성 완료 (각 게시글당 10개)");
+
         long endTime = System.currentTimeMillis();
-        log.info("테스트 데이터 생성 완료: {}ms", endTime - startTime);
+        log.info("=== 테스트 데이터 생성 완료: {}ms ===", endTime - startTime);
+        log.info("동시성 테스트는 postId=1 (또는 다른 ID)에 대해 여러 사용자가 동시에 조회수/좋아요를 증가시키는 방식으로 진행됩니다");
     }
 
     private List<User> generateUsers(int count) {

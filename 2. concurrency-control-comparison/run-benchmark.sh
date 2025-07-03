@@ -80,11 +80,12 @@ COMMENTS=$(echo $DATA_STATS | grep -o '"comments":[0-9]*' | cut -d':' -f2)
 echo "   사용자: ${USERS}명, 포스트: ${POSTS}개, 댓글: ${COMMENTS}개"
 
 if [ "$USERS" = "0" ] || [ -z "$USERS" ]; then
-    echo -e "${CYAN}[i] 테스트 데이터 생성 중${NC}"
+    echo -e "${CYAN}[i] 동시성 테스트 데이터 생성 중${NC}"
     curl -X POST "${BASE_URL}/generate-data" -o /dev/null -s
-    echo -e "${GREEN}[OK] 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글)${NC}"
+    echo -e "${GREEN}[OK] 데이터 생성 완료 (사용자: 1000명, 게시글: 10개, 댓글: 100개)${NC}"
+    echo -e "${CYAN}    → 1000명 사용자 중 ${CONCURRENT_USERS}명이 postId=${POST_ID}에 동시 접근하는 시나리오${NC}"
 else
-    echo -e "${GREEN}[OK] 테스트 데이터 존재${NC}"
+    echo -e "${GREEN}[OK] 테스트 데이터 존재 (사용자: ${USERS}명, 게시글: ${POSTS}개, 댓글: ${COMMENTS}개)${NC}"
 fi
 echo ""
 

@@ -211,14 +211,21 @@ public class ConcurrencyController {
      */
     @PostMapping("/generate-data")
     public Map<String, Object> generateTestData() {
-        log.info("테스트 데이터 생성 시작");
+        log.info("=== 동시성 테스트 데이터 생성 시작 ===");
         dataGenerationService.generateLargeDataSet();
 
+        long userCount = dataGenerationService.getUserCount();
+        long postCount = dataGenerationService.getPostCount();
+        long commentCount = dataGenerationService.getCommentCount();
+
+        log.info("=== 생성 완료 - 사용자: {}명, 게시글: {}개, 댓글: {}개 ===", userCount, postCount, commentCount);
+
         return Map.of(
-            "message", "테스트 데이터 생성 완료",
-            "users", dataGenerationService.getUserCount(),
-            "posts", dataGenerationService.getPostCount(),
-            "comments", dataGenerationService.getCommentCount()
+            "message", "동시성 테스트 데이터 생성 완료 (1000명 사용자가 10개 게시글에 대해 동시 요청)",
+            "users", userCount,
+            "posts", postCount,
+            "comments", commentCount,
+            "description", "postId=1에 대해 concurrentUsers명이 동시에 조회수/좋아요를 증가시키는 테스트"
         );
     }
 
@@ -252,54 +259,81 @@ public class ConcurrencyController {
         @RequestParam(defaultValue = "1") Long postId,
         @RequestParam(defaultValue = "100") int concurrentUsers
     ) {
+        log.info("========================================");
         log.info("=== 전체 벤치마크 실행 시작 ===");
         log.info("포스트 ID: {}, 동시 요청 수: {}", postId, concurrentUsers);
+        log.info("========================================");
 
         Map<String, Object> allResults = new HashMap<>();
 
         // 조회수 테스트
-        log.info("조회수 동시성 테스트 시작");
+        log.info("");
+        log.info(">>> 조회수 동시성 테스트 시작");
         Map<String, Object> viewCountResults = new HashMap<>();
         String[] methods = {"atomic", "pessimistic", "optimistic"};
 
         for (String method : methods) {
             try {
                 Thread.sleep(1000);  // 각 테스트 간 대기
-                log.info("조회수 테스트 - {} 방법", method);
+                log.info("  [{}] 조회수 테스트 시작...", method.toUpperCase());
 
                 ConcurrencyTestService.ConcurrencyTestResult result =
                     concurrencyTestService.testViewCountIncrement(postId, concurrentUsers, method);
+
+                log.info("  [{}] 완료 - 실행시간: {}ms, 성공률: {}, 정합성: {}",
+                    method.toUpperCase(),
+                    result.getExecutionTimeMs(),
+                    String.format("%.2f%%", result.getSuccessRate()),
+                    result.isDataIntegrity() ? "OK" : "FAIL");
+
                 viewCountResults.put(method, convertTestResultToMap(result));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                log.error("  [{}] 테스트 중단", method.toUpperCase());
                 viewCountResults.put(method, Map.of("error", "Test interrupted"));
             }
         }
         allResults.put("viewCount", viewCountResults);
 
         // 좋아요 테스트
-        log.info("좋아요 동시성 테스트 시작");
+        log.info("");
+        log.info(">>> 좋아요 동시성 테스트 시작");
         Map<String, Object> likeResults = new HashMap<>();
 
         for (String method : methods) {
             try {
                 Thread.sleep(1000);  // 각 테스트 간 대기
-                log.info("좋아요 테스트 - {} 방법", method);
+                log.info("  [{}] 좋아요 테스트 시작...", method.toUpperCase());
 
                 ConcurrencyTestService.ConcurrencyTestResult result =
                     concurrencyTestService.testLikeAddition(postId, concurrentUsers, method);
+
+                log.info("  [{}] 완료 - 실행시간: {}ms, 성공률: {}, 정합성: {}",
+                    method.toUpperCase(),
+                    result.getExecutionTimeMs(),
+                    String.format("%.2f%%", result.getSuccessRate()),
+                    result.isDataIntegrity() ? "OK" : "FAIL");
+
                 likeResults.put(method, convertTestResultToMap(result));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                log.error("  [{}] 테스트 중단", method.toUpperCase());
                 likeResults.put(method, Map.of("error", "Test interrupted"));
             }
         }
         allResults.put("like", likeResults);
 
         // 결과 저장
+        log.info("");
+        log.info(">>> 결과 저장 중...");
         ResultExportService.saveConcurrencyBenchmarkResults(allResults);
+        log.info(">>> 결과 저장 완료: benchmark_results 디렉토리 확인");
 
+        log.info("");
+        log.info("========================================");
         log.info("=== 전체 벤치마크 완료 ===");
+        log.info("========================================");
+
         return allResults;
     }
 

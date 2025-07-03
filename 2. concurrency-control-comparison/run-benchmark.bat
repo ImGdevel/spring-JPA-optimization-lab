@@ -81,9 +81,10 @@ for /f "tokens=2 delims=:" %%a in ('type temp_stats.json ^| findstr "users"') do
 for /f "tokens=1 delims=," %%a in ("!USERS_RAW!") do set USERS=%%a
 
 if "!USERS!"=="0" (
-    echo [i] 테스트 데이터 생성 중
+    echo [i] 동시성 테스트 데이터 생성 중
     curl -X POST %BASE_URL%/generate-data -s >nul
-    echo [OK] 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글^)
+    echo [OK] 데이터 생성 완료 (사용자: 1000명, 게시글: 10개, 댓글: 100개^)
+    echo     -^> 1000명 사용자 중 %CONCURRENT_USERS%명이 postId=%POST_ID%에 동시 접근하는 시나리오
 ) else (
     echo [OK] 테스트 데이터 존재
 )
