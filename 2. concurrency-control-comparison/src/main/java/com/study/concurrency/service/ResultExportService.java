@@ -56,6 +56,25 @@ public class ResultExportService {
         saveBenchmarkResults(results, "성능 벤치마크 리포트");
     }
 
+    /**
+     * 동시성 제어 벤치마크 결과 저장
+     */
+    public static void saveConcurrencyBenchmarkResults(Map<String, Object> results) {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
+
+        File baseDir = new File(RESULTS_DIR);
+        File resultDir = new File(baseDir, timestamp);
+        if (!resultDir.exists()) {
+            resultDir.mkdirs();
+        }
+
+        saveAsJson(results, resultDir);
+        saveConcurrencyAsCsv(results, resultDir);
+        generateConcurrencyReport(results, resultDir);
+
+        log.info("동시성 벤치마크 결과 저장 완료: {}", resultDir.getAbsolutePath());
+    }
+
     private static void saveAsJson(Map<String, Object> results, File resultDir) {
         try {
             File jsonFile = new File(resultDir, "benchmark.json");
@@ -255,6 +274,205 @@ public class ResultExportService {
             this.threadCount = threadCount;
             this.queryCount = queryCount;
             this.selectCount = selectCount;
+        }
+    }
+
+    /**
+     * 동시성 테스트 결과를 CSV로 저장
+     */
+    private static void saveConcurrencyAsCsv(Map<String, Object> results, File resultDir) {
+        try {
+            File csvFile = new File(resultDir, "concurrency_benchmark.csv");
+            try (FileWriter fileWriter = new FileWriter(csvFile);
+                 CSVWriter csvWriter = new CSVWriter(fileWriter)) {
+
+                String[] header = {
+                    "TestType", "Method", "ConcurrentUsers", "ExecutionTime(ms)", "Throughput(req/s)",
+                    "SuccessRate(%)", "DataIntegrity", "ExpectedIncrement", "ActualIncrement"
+                };
+                csvWriter.writeNext(header);
+
+                // viewCount 테스트
+                @SuppressWarnings("unchecked")
+                Map<String, Object> viewCountResults = (Map<String, Object>) results.get("viewCount");
+                if (viewCountResults != null) {
+                    for (Map.Entry<String, Object> entry : viewCountResults.entrySet()) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> testResult = (Map<String, Object>) entry.getValue();
+                        csvWriter.writeNext(buildConcurrencyCsvRow("ViewCount", testResult));
+                    }
+                }
+
+                // like 테스트
+                @SuppressWarnings("unchecked")
+                Map<String, Object> likeResults = (Map<String, Object>) results.get("like");
+                if (likeResults != null) {
+                    for (Map.Entry<String, Object> entry : likeResults.entrySet()) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> testResult = (Map<String, Object>) entry.getValue();
+                        csvWriter.writeNext(buildConcurrencyCsvRow("Like", testResult));
+                    }
+                }
+            }
+            log.info("CSV 결과 저장: {}", csvFile.getAbsolutePath());
+        } catch (IOException e) {
+            log.error("CSV 저장 실패", e);
+        }
+    }
+
+    private static String[] buildConcurrencyCsvRow(String testType, Map<String, Object> testResult) {
+        return new String[] {
+            testType,
+            getOrDefault(testResult, "method", ""),
+            getOrDefault(testResult, "concurrentUsers", "0"),
+            getOrDefault(testResult, "executionTimeMs", "0"),
+            getOrDefault(testResult, "throughput", "0"),
+            getOrDefault(testResult, "successRate", "0"),
+            getOrDefault(testResult, "dataIntegrity", ""),
+            getOrDefault(testResult, "expectedIncrement", "0"),
+            getOrDefault(testResult, "actualIncrement", "0")
+        };
+    }
+
+    /**
+     * 동시성 테스트 결과 마크다운 리포트 생성
+     */
+    private static void generateConcurrencyReport(Map<String, Object> results, File resultDir) {
+        try {
+            File reportFile = new File(resultDir, "concurrency_report.md");
+            try (FileWriter writer = new FileWriter(reportFile)) {
+
+                writer.write("# 동시성 제어 성능 비교 벤치마크 결과\n\n");
+                writer.write("**생성 시간:** " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) + "\n\n");
+
+                // ViewCount 테스트 결과
+                @SuppressWarnings("unchecked")
+                Map<String, Object> viewCountResults = (Map<String, Object>) results.get("viewCount");
+                if (viewCountResults != null) {
+                    writer.write("## 시나리오 1: 조회수 증가 테스트\n\n");
+                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 |\n");
+                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|\n");
+
+                    List<ConcurrencyData> viewCountList = extractConcurrencyData(viewCountResults);
+                    for (ConcurrencyData data : viewCountList) {
+                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d |\n",
+                            data.method, data.executionTime, data.throughput, data.successRate,
+                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement));
+                    }
+                    writer.write("\n");
+
+                    // 최고/최저 성능
+                    if (!viewCountList.isEmpty()) {
+                        ConcurrencyData best = viewCountList.stream()
+                            .min((a, b) -> Long.compare(a.executionTime, b.executionTime))
+                            .orElse(viewCountList.get(0));
+                        ConcurrencyData worst = viewCountList.stream()
+                            .max((a, b) -> Long.compare(a.executionTime, b.executionTime))
+                            .orElse(viewCountList.get(viewCountList.size() - 1));
+
+                        writer.write("### 분석\n");
+                        writer.write(String.format("- **최고 성능**: %s (%dms, %.2f req/s)\n", best.method, best.executionTime, best.throughput));
+                        writer.write(String.format("- **최저 성능**: %s (%dms, %.2f req/s)\n", worst.method, worst.executionTime, worst.throughput));
+                        if (worst.executionTime > 0) {
+                            double improvement = ((double)(worst.executionTime - best.executionTime) / worst.executionTime) * 100;
+                            writer.write(String.format("- **성능 차이**: %.2f%%\n", improvement));
+                        }
+                        writer.write("\n");
+                    }
+                }
+
+                // Like 테스트 결과
+                @SuppressWarnings("unchecked")
+                Map<String, Object> likeResults = (Map<String, Object>) results.get("like");
+                if (likeResults != null) {
+                    writer.write("## 시나리오 2: 좋아요 추가 테스트\n\n");
+                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 |\n");
+                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|\n");
+
+                    List<ConcurrencyData> likeList = extractConcurrencyData(likeResults);
+                    for (ConcurrencyData data : likeList) {
+                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d |\n",
+                            data.method, data.executionTime, data.throughput, data.successRate,
+                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement));
+                    }
+                    writer.write("\n");
+
+                    // 최고/최저 성능
+                    if (!likeList.isEmpty()) {
+                        ConcurrencyData best = likeList.stream()
+                            .min((a, b) -> Long.compare(a.executionTime, b.executionTime))
+                            .orElse(likeList.get(0));
+                        ConcurrencyData worst = likeList.stream()
+                            .max((a, b) -> Long.compare(a.executionTime, b.executionTime))
+                            .orElse(likeList.get(likeList.size() - 1));
+
+                        writer.write("### 분석\n");
+                        writer.write(String.format("- **최고 성능**: %s (%dms, %.2f req/s)\n", best.method, best.executionTime, best.throughput));
+                        writer.write(String.format("- **최저 성능**: %s (%dms, %.2f req/s)\n", worst.method, worst.executionTime, worst.throughput));
+                        if (worst.executionTime > 0) {
+                            double improvement = ((double)(worst.executionTime - best.executionTime) / worst.executionTime) * 100;
+                            writer.write(String.format("- **성능 차이**: %.2f%%\n", improvement));
+                        }
+                        writer.write("\n");
+                    }
+                }
+
+                writer.write("## 결론\n\n");
+                writer.write("- 동시성 제어 방법에 따라 성능과 데이터 정합성이 크게 달라집니다\n");
+                writer.write("- Atomic Update: 단순 카운터에 최적, 가장 빠른 성능\n");
+                writer.write("- Pessimistic Lock: 복합 작업에 적합, 100% 정합성 보장\n");
+                writer.write("- Optimistic Lock: 충돌 빈도에 따라 성능 변동, 재시도 로직 필요\n");
+            }
+            log.info("동시성 리포트 생성: {}", reportFile.getAbsolutePath());
+        } catch (IOException e) {
+            log.error("동시성 리포트 생성 실패", e);
+        }
+    }
+
+    private static List<ConcurrencyData> extractConcurrencyData(Map<String, Object> results) {
+        List<ConcurrencyData> dataList = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : results.entrySet()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> testResult = (Map<String, Object>) entry.getValue();
+
+            String method = getOrDefault(testResult, "method", "");
+            long executionTime = getLongOrDefault(testResult, "executionTimeMs", 0);
+            String throughputStr = getOrDefault(testResult, "throughput", "0 req/s");
+            double throughput = 0.0;
+            try {
+                throughput = Double.parseDouble(throughputStr.replaceAll("[^0-9.]", ""));
+            } catch (NumberFormatException e) {
+                // ignore
+            }
+            String successRate = getOrDefault(testResult, "successRate", "0%");
+            String dataIntegrity = getOrDefault(testResult, "dataIntegrity", "");
+            int expectedIncrement = getIntOrDefault(testResult, "expectedIncrement", 0);
+            int actualIncrement = getIntOrDefault(testResult, "actualIncrement", 0);
+
+            dataList.add(new ConcurrencyData(method, executionTime, throughput, successRate,
+                dataIntegrity, expectedIncrement, actualIncrement));
+        }
+        return dataList;
+    }
+
+    private static class ConcurrencyData {
+        final String method;
+        final long executionTime;
+        final double throughput;
+        final String successRate;
+        final String dataIntegrity;
+        final int expectedIncrement;
+        final int actualIncrement;
+
+        ConcurrencyData(String method, long executionTime, double throughput, String successRate,
+                        String dataIntegrity, int expectedIncrement, int actualIncrement) {
+            this.method = method;
+            this.executionTime = executionTime;
+            this.throughput = throughput;
+            this.successRate = successRate;
+            this.dataIntegrity = dataIntegrity;
+            this.expectedIncrement = expectedIncrement;
+            this.actualIncrement = actualIncrement;
         }
     }
 }

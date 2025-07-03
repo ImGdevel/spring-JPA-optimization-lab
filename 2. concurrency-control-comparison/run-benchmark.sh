@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# 벤치마크 테스트 실행 스크립트 (Linux/Mac)
+# 동시성 제어 벤치마크 테스트 실행 스크립트 (Linux/Mac)
 
 # 색상 정의
 RED='\033[0;31m'
@@ -13,11 +13,12 @@ NC='\033[0m' # No Color
 # 설정
 HOST="localhost"
 PORT="8080"
-BASE_URL="http://${HOST}:${PORT}/api/benchmark"
-LIMIT="${1:-1000}"  # 기본값: 1000
+BASE_URL="http://${HOST}:${PORT}/api/concurrency"
+POST_ID="${1:-1}"
+CONCURRENT_USERS="${2:-100}"
 
 echo -e "${BLUE}================================${NC}"
-echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
+echo -e "${BLUE}  동시성 제어 벤치마크 테스트${NC}"
 echo -e "${BLUE}================================${NC}"
 echo ""
 
@@ -88,10 +89,12 @@ fi
 echo ""
 
 # [4/4] 벤치마크 실행
-echo -e "${YELLOW}[4/4]${NC} 벤치마크 실행 중 (limit=${LIMIT})"
+echo -e "${YELLOW}[4/4]${NC} 동시성 제어 벤치마크 실행 중"
+echo "   포스트 ID: ${POST_ID}"
+echo "   동시 요청 수: ${CONCURRENT_USERS}명"
 echo ""
 
-RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
+RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?postId=${POST_ID}&concurrentUsers=${CONCURRENT_USERS}")
 
 # 결과 파싱 및 출력
 echo -e "${BLUE}========================================${NC}"
@@ -99,61 +102,52 @@ echo -e "${BLUE}       벤치마크 테스트 결과${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
-# N+1 Problem
-METHOD_DATA=$(echo $RESULT | grep -o '"nPlusOne":{[^}]*}')
+echo -e "${CYAN}시나리오 1: 조회수 증가${NC}"
+echo ""
+
+# Atomic Update
+METHOD_DATA=$(echo $RESULT | grep -o '"atomic":{[^}]*}' | head -1)
 if [ ! -z "$METHOD_DATA" ]; then
     EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
+    THROUGHPUT=$(echo $METHOD_DATA | grep -o '"throughput":"[^"]*"' | cut -d'"' -f4)
+    SUCCESS_RATE=$(echo $METHOD_DATA | grep -o '"successRate":"[^"]*"' | cut -d'"' -f4)
+    INTEGRITY=$(echo $METHOD_DATA | grep -o '"dataIntegrity":"[^"]*"' | cut -d'"' -f4)
 
-    echo -e "${RED}N+1 Problem:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
+    echo -e "${GREEN}Atomic Update:${NC}"
+    echo "  실행시간: ${EXEC_TIME}ms | 처리량: ${THROUGHPUT} | 성공률: ${SUCCESS_RATE} | 정합성: ${INTEGRITY}"
     echo ""
 fi
 
-# Fetch Join
-METHOD_DATA=$(echo $RESULT | grep -o '"fetchJoin":{[^}]*}')
+# Pessimistic Lock
+METHOD_DATA=$(echo $RESULT | grep -o '"pessimistic":{[^}]*}' | head -1)
 if [ ! -z "$METHOD_DATA" ]; then
     EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
+    THROUGHPUT=$(echo $METHOD_DATA | grep -o '"throughput":"[^"]*"' | cut -d'"' -f4)
+    SUCCESS_RATE=$(echo $METHOD_DATA | grep -o '"successRate":"[^"]*"' | cut -d'"' -f4)
+    INTEGRITY=$(echo $METHOD_DATA | grep -o '"dataIntegrity":"[^"]*"' | cut -d'"' -f4)
 
-    echo -e "${GREEN}Fetch Join:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
+    echo -e "${YELLOW}Pessimistic Lock:${NC}"
+    echo "  실행시간: ${EXEC_TIME}ms | 처리량: ${THROUGHPUT} | 성공률: ${SUCCESS_RATE} | 정합성: ${INTEGRITY}"
     echo ""
 fi
 
-# Entity Graph
-METHOD_DATA=$(echo $RESULT | grep -o '"entityGraph":{[^}]*}')
+# Optimistic Lock
+METHOD_DATA=$(echo $RESULT | grep -o '"optimistic":{[^}]*}' | head -1)
 if [ ! -z "$METHOD_DATA" ]; then
     EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
+    THROUGHPUT=$(echo $METHOD_DATA | grep -o '"throughput":"[^"]*"' | cut -d'"' -f4)
+    SUCCESS_RATE=$(echo $METHOD_DATA | grep -o '"successRate":"[^"]*"' | cut -d'"' -f4)
+    INTEGRITY=$(echo $METHOD_DATA | grep -o '"dataIntegrity":"[^"]*"' | cut -d'"' -f4)
 
-    echo -e "${GREEN}Entity Graph:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
+    echo -e "${RED}Optimistic Lock:${NC}"
+    echo "  실행시간: ${EXEC_TIME}ms | 처리량: ${THROUGHPUT} | 성공률: ${SUCCESS_RATE} | 정합성: ${INTEGRITY}"
     echo ""
 fi
 
-# Batch Size
-METHOD_DATA=$(echo $RESULT | grep -o '"batchSize":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${YELLOW}Batch Size:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
+echo -e "${CYAN}시나리오 2: 좋아요 추가${NC}"
+echo ""
+echo -e "${CYAN}(결과는 benchmark_results 디렉토리에서 확인)${NC}"
+echo ""
 
 echo -e "${BLUE}========================================${NC}"
 echo ""
@@ -161,6 +155,9 @@ echo ""
 # 리포트
 echo -e "${GREEN}[OK] 벤치마크 완료!${NC}"
 echo -e "${CYAN}[i] 상세 리포트: benchmark_results 디렉토리${NC}"
+echo -e "${CYAN}    - concurrency_benchmark.csv (CSV 데이터)${NC}"
+echo -e "${CYAN}    - concurrency_report.md (마크다운 리포트)${NC}"
+echo -e "${CYAN}    - benchmark.json (원본 JSON)${NC}"
 echo ""
 
 # 정리 작업

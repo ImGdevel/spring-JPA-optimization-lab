@@ -1,7 +1,9 @@
 package com.study.concurrency.controller;
 
 import com.study.concurrency.service.ConcurrencyTestService;
+import com.study.concurrency.service.DataGenerationService;
 import com.study.concurrency.service.LikeService;
+import com.study.concurrency.service.ResultExportService;
 import com.study.concurrency.service.ViewCountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,7 @@ public class ConcurrencyController {
     private final ViewCountService viewCountService;
     private final LikeService likeService;
     private final ConcurrencyTestService concurrencyTestService;
+    private final DataGenerationService dataGenerationService;
 
     /**
      * 조회수 증가 (단일 요청)
@@ -201,6 +204,103 @@ public class ConcurrencyController {
             "likeCount", likeService.getLikeCount(postId),
             "dataIntegrity", integrity
         );
+    }
+
+    /**
+     * 테스트 데이터 생성
+     */
+    @PostMapping("/generate-data")
+    public Map<String, Object> generateTestData() {
+        log.info("테스트 데이터 생성 시작");
+        dataGenerationService.generateLargeDataSet();
+
+        return Map.of(
+            "message", "테스트 데이터 생성 완료",
+            "users", dataGenerationService.getUserCount(),
+            "posts", dataGenerationService.getPostCount(),
+            "comments", dataGenerationService.getCommentCount()
+        );
+    }
+
+    /**
+     * 테스트 데이터 삭제
+     */
+    @DeleteMapping("/clear-data")
+    public Map<String, String> clearTestData() {
+        log.info("테스트 데이터 삭제 시작");
+        dataGenerationService.clearAllData();
+        return Map.of("message", "모든 테스트 데이터 삭제 완료");
+    }
+
+    /**
+     * 데이터 통계 조회
+     */
+    @GetMapping("/data-stats")
+    public Map<String, Object> getDataStats() {
+        return Map.of(
+            "users", dataGenerationService.getUserCount(),
+            "posts", dataGenerationService.getPostCount(),
+            "comments", dataGenerationService.getCommentCount()
+        );
+    }
+
+    /**
+     * 전체 벤치마크 실행 (조회수 + 좋아요, 모든 방법)
+     */
+    @PostMapping("/run-all-benchmarks")
+    public Map<String, Object> runAllBenchmarks(
+        @RequestParam(defaultValue = "1") Long postId,
+        @RequestParam(defaultValue = "100") int concurrentUsers
+    ) {
+        log.info("=== 전체 벤치마크 실행 시작 ===");
+        log.info("포스트 ID: {}, 동시 요청 수: {}", postId, concurrentUsers);
+
+        Map<String, Object> allResults = new HashMap<>();
+
+        // 조회수 테스트
+        log.info("조회수 동시성 테스트 시작");
+        Map<String, Object> viewCountResults = new HashMap<>();
+        String[] methods = {"atomic", "pessimistic", "optimistic"};
+
+        for (String method : methods) {
+            try {
+                Thread.sleep(1000);  // 각 테스트 간 대기
+                log.info("조회수 테스트 - {} 방법", method);
+
+                ConcurrencyTestService.ConcurrencyTestResult result =
+                    concurrencyTestService.testViewCountIncrement(postId, concurrentUsers, method);
+                viewCountResults.put(method, convertTestResultToMap(result));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                viewCountResults.put(method, Map.of("error", "Test interrupted"));
+            }
+        }
+        allResults.put("viewCount", viewCountResults);
+
+        // 좋아요 테스트
+        log.info("좋아요 동시성 테스트 시작");
+        Map<String, Object> likeResults = new HashMap<>();
+
+        for (String method : methods) {
+            try {
+                Thread.sleep(1000);  // 각 테스트 간 대기
+                log.info("좋아요 테스트 - {} 방법", method);
+
+                ConcurrencyTestService.ConcurrencyTestResult result =
+                    concurrencyTestService.testLikeAddition(postId, concurrentUsers, method);
+                likeResults.put(method, convertTestResultToMap(result));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                likeResults.put(method, Map.of("error", "Test interrupted"));
+            }
+        }
+        allResults.put("like", likeResults);
+
+        // 결과 저장
+        ResultExportService.saveConcurrencyBenchmarkResults(allResults);
+
+        log.info("=== 전체 벤치마크 완료 ===");
+        return allResults;
     }
 
     /**

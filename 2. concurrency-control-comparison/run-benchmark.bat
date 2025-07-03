@@ -2,18 +2,21 @@
 chcp 65001 >nul
 setlocal enabledelayedexpansion
 
-REM 벤치마크 테스트 실행 스크립트 (Windows Batch)
+REM 동시성 제어 벤치마크 테스트 실행 스크립트 (Windows Batch)
 
-REM 파라미터: limit (기본값 1000)
-set LIMIT=%1
-if "%LIMIT%"=="" set LIMIT=1000
+REM 파라미터: postId, concurrentUsers
+set POST_ID=%1
+if "%POST_ID%"=="" set POST_ID=1
+
+set CONCURRENT_USERS=%2
+if "%CONCURRENT_USERS%"=="" set CONCURRENT_USERS=100
 
 set HOST=localhost
 set PORT=8080
-set BASE_URL=http://%HOST%:%PORT%/api/benchmark
+set BASE_URL=http://%HOST%:%PORT%/api/concurrency
 
 echo ================================
-echo  벤치마크 테스트 실행 스크립트
+echo  동시성 제어 벤치마크 테스트
 echo ================================
 echo.
 
@@ -88,23 +91,40 @@ del temp_stats.json >nul 2>&1
 echo.
 
 REM [4/4] 벤치마크 실행
-echo [4/4] 벤치마크 실행 중 (limit=%LIMIT%)
+echo [4/4] 동시성 제어 벤치마크 실행 중
+echo    포스트 ID: %POST_ID%
+echo    동시 요청 수: %CONCURRENT_USERS%명
 echo.
 
-curl -s "%BASE_URL%/run-all-benchmarks?limit=%LIMIT%"
+curl -s "%BASE_URL%/run-all-benchmarks?postId=%POST_ID%&concurrentUsers=%CONCURRENT_USERS%" > benchmark_result.json
 
 echo.
 echo ========================================
 echo        벤치마크 테스트 결과
 echo ========================================
 echo.
-echo 상세 리포트는 benchmark_results 디렉토리를 확인하세요
-echo.
-echo ========================================
+
+echo 시나리오 1: 조회수 증가
 echo.
 
+REM JSON 결과 간단히 표시 (상세는 파일에서 확인)
+type benchmark_result.json | findstr "executionTimeMs"
+echo.
+
+echo 시나리오 2: 좋아요 추가
+echo.
+echo (결과는 benchmark_results 디렉토리에서 확인^)
+echo.
+
+del benchmark_result.json >nul 2>&1
+
+echo ========================================
+echo.
 echo [OK] 벤치마크 완료!
 echo [i] 상세 리포트: benchmark_results 디렉토리
+echo     - concurrency_benchmark.csv (CSV 데이터^)
+echo     - concurrency_report.md (마크다운 리포트^)
+echo     - benchmark.json (원본 JSON^)
 echo.
 
 REM 정리 작업
