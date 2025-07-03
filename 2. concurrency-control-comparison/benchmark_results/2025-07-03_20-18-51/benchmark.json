@@ -1,0 +1,84 @@
+{
+  "like" : {
+    "optimistic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "optimistic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 4199,
+      "successCount" : 1000,
+      "throughput" : "238.15 req/s",
+      "failureCount" : 0,
+      "testName" : "좋아요 추가 - optimistic"
+    },
+    "pessimistic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "pessimistic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 4159,
+      "successCount" : 1000,
+      "throughput" : "240.44 req/s",
+      "failureCount" : 0,
+      "testName" : "좋아요 추가 - pessimistic"
+    },
+    "atomic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "atomic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 2847,
+      "successCount" : 1000,
+      "throughput" : "351.25 req/s",
+      "failureCount" : 0,
+      "testName" : "좋아요 추가 - atomic"
+    }
+  },
+  "viewCount" : {
+    "optimistic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "optimistic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 1309,
+      "successCount" : 1000,
+      "throughput" : "763.94 req/s",
+      "failureCount" : 0,
+      "testName" : "조회수 증가 - optimistic"
+    },
+    "pessimistic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "pessimistic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 2018,
+      "successCount" : 1000,
+      "throughput" : "495.54 req/s",
+      "failureCount" : 0,
+      "testName" : "조회수 증가 - pessimistic"
+    },
+    "atomic" : {
+      "concurrentUsers" : 1000,
+      "actualIncrement" : 1000,
+      "method" : "atomic",
+      "successRate" : "100.00%",
+      "expectedIncrement" : 1000,
+      "dataIntegrity" : "OK",
+      "executionTimeMs" : 1686,
+      "successCount" : 1000,
+      "throughput" : "593.12 req/s",
+      "failureCount" : 0,
+      "testName" : "조회수 증가 - atomic"
+    }
+  }
+}

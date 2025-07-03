@@ -1,0 +1,7 @@
+"TestType","Method","ConcurrentUsers","ExecutionTime(ms)","Throughput(req/s)","SuccessRate(%)","DataIntegrity","ExpectedIncrement","ActualIncrement","PerformanceScore"
+"ViewCount","optimistic","1000","1309","763.94 req/s","100.00%","OK","1000","1000","0"
+"ViewCount","pessimistic","1000","2018","495.54 req/s","100.00%","OK","1000","1000","0"
+"ViewCount","atomic","1000","1686","593.12 req/s","100.00%","OK","1000","1000","0"
+"Like","optimistic","1000","4199","238.15 req/s","100.00%","OK","1000","1000","0"
+"Like","pessimistic","1000","4159","240.44 req/s","100.00%","OK","1000","1000","0"
+"Like","atomic","1000","2847","351.25 req/s","100.00%","OK","1000","1000","0"
