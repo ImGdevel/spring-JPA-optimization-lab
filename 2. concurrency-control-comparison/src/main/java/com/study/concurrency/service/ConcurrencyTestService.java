@@ -239,5 +239,39 @@ public class ConcurrencyTestService {
         public double getThroughput() {
             return executionTimeMs > 0 ? (double) concurrentUsers / executionTimeMs * 1000 : 0;
         }
+
+        /**
+         * 성능 지표 계산
+         * - 처리량 (50%): 초당 처리 가능한 요청 수
+         * - 응답 시간 (30%): 평균 응답 시간 (낮을수록 좋음)
+         * - 성공률 (20%): 성공한 요청 비율
+         *
+         * 정규화: 각 항목을 0~100 범위로 변환하여 가중 평균
+         * 최종 점수: 0~100점 (높을수록 우수)
+         */
+        public double getPerformanceScore(double maxThroughput, double minResponseTime) {
+            // 1. 처리량 점수 (0~100): 현재 처리량 / 최대 처리량 * 100
+            double throughputScore = maxThroughput > 0 ? (getThroughput() / maxThroughput * 100) : 0;
+
+            // 2. 응답 시간 점수 (0~100): (1 - (현재 응답시간 - 최소 응답시간) / 현재 응답시간) * 100
+            double avgResponseTime = concurrentUsers > 0 ? (double) executionTimeMs / concurrentUsers : executionTimeMs;
+            double responseTimeScore = avgResponseTime > 0 ? ((1 - (avgResponseTime - minResponseTime) / avgResponseTime) * 100) : 100;
+            responseTimeScore = Math.max(0, Math.min(100, responseTimeScore)); // 0~100 범위로 제한
+
+            // 3. 성공률 점수 (0~100): 이미 퍼센트로 계산됨
+            double successRateScore = getSuccessRate();
+
+            // 가중 평균 계산
+            double weightedScore = (throughputScore * 0.50) +
+                                   (responseTimeScore * 0.30) +
+                                   (successRateScore * 0.20);
+
+            // 데이터 정합성 실패 시 페널티 (50% 감점)
+            if (!dataIntegrity) {
+                weightedScore *= 0.5;
+            }
+
+            return Math.round(weightedScore * 100.0) / 100.0; // 소수점 2자리
+        }
     }
 }

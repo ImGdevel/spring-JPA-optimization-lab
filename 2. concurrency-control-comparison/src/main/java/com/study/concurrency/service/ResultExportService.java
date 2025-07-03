@@ -288,7 +288,7 @@ public class ResultExportService {
 
                 String[] header = {
                     "TestType", "Method", "ConcurrentUsers", "ExecutionTime(ms)", "Throughput(req/s)",
-                    "SuccessRate(%)", "DataIntegrity", "ExpectedIncrement", "ActualIncrement"
+                    "SuccessRate(%)", "DataIntegrity", "ExpectedIncrement", "ActualIncrement", "PerformanceScore"
                 };
                 csvWriter.writeNext(header);
 
@@ -330,7 +330,8 @@ public class ResultExportService {
             getOrDefault(testResult, "successRate", "0"),
             getOrDefault(testResult, "dataIntegrity", ""),
             getOrDefault(testResult, "expectedIncrement", "0"),
-            getOrDefault(testResult, "actualIncrement", "0")
+            getOrDefault(testResult, "actualIncrement", "0"),
+            getOrDefault(testResult, "performanceScore", "0")
         };
     }
 
@@ -350,14 +351,14 @@ public class ResultExportService {
                 Map<String, Object> viewCountResults = (Map<String, Object>) results.get("viewCount");
                 if (viewCountResults != null) {
                     writer.write("## 시나리오 1: 조회수 증가 테스트\n\n");
-                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 |\n");
-                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|\n");
+                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 | 성능 점수 |\n");
+                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|----------|\n");
 
-                    List<ConcurrencyData> viewCountList = extractConcurrencyData(viewCountResults);
+                    List<ConcurrencyData> viewCountList = extractConcurrencyDataWithScore(viewCountResults);
                     for (ConcurrencyData data : viewCountList) {
-                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d |\n",
+                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d | %.2f |\n",
                             data.method, data.executionTime, data.throughput, data.successRate,
-                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement));
+                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement, data.performanceScore));
                     }
                     writer.write("\n");
 
@@ -386,14 +387,14 @@ public class ResultExportService {
                 Map<String, Object> likeResults = (Map<String, Object>) results.get("like");
                 if (likeResults != null) {
                     writer.write("## 시나리오 2: 좋아요 추가 테스트\n\n");
-                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 |\n");
-                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|\n");
+                    writer.write("| 방법 | 실행시간(ms) | 처리량(req/s) | 성공률 | 데이터 정합성 | 예상 증가 | 실제 증가 | 성능 점수 |\n");
+                    writer.write("|------|-------------|--------------|-------|-------------|---------|----------|----------|\n");
 
-                    List<ConcurrencyData> likeList = extractConcurrencyData(likeResults);
+                    List<ConcurrencyData> likeList = extractConcurrencyDataWithScore(likeResults);
                     for (ConcurrencyData data : likeList) {
-                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d |\n",
+                        writer.write(String.format("| %s | %d | %.2f | %s | %s | %d | %d | %.2f |\n",
                             data.method, data.executionTime, data.throughput, data.successRate,
-                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement));
+                            data.dataIntegrity, data.expectedIncrement, data.actualIncrement, data.performanceScore));
                     }
                     writer.write("\n");
 
@@ -450,8 +451,82 @@ public class ResultExportService {
             int actualIncrement = getIntOrDefault(testResult, "actualIncrement", 0);
 
             dataList.add(new ConcurrencyData(method, executionTime, throughput, successRate,
-                dataIntegrity, expectedIncrement, actualIncrement));
+                dataIntegrity, expectedIncrement, actualIncrement, 0.0));
         }
+        return dataList;
+    }
+
+    private static List<ConcurrencyData> extractConcurrencyDataWithScore(Map<String, Object> results) {
+        List<ConcurrencyData> dataList = new ArrayList<>();
+        double maxThroughput = 0.0;
+        double minResponseTime = Double.MAX_VALUE;
+
+        // 첫 번째 패스: 최대/최소 값 계산
+        for (Map.Entry<String, Object> entry : results.entrySet()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> testResult = (Map<String, Object>) entry.getValue();
+
+            String throughputStr = getOrDefault(testResult, "throughput", "0 req/s");
+            double throughput = 0.0;
+            try {
+                throughput = Double.parseDouble(throughputStr.replaceAll("[^0-9.]", ""));
+            } catch (NumberFormatException e) {
+                // ignore
+            }
+            maxThroughput = Math.max(maxThroughput, throughput);
+
+            long executionTime = getLongOrDefault(testResult, "executionTimeMs", 0);
+            int concurrentUsers = getIntOrDefault(testResult, "concurrentUsers", 1);
+            double avgResponseTime = concurrentUsers > 0 ? (double) executionTime / concurrentUsers : executionTime;
+            minResponseTime = Math.min(minResponseTime, avgResponseTime);
+        }
+
+        // 두 번째 패스: 데이터 수집 및 점수 계산
+        for (Map.Entry<String, Object> entry : results.entrySet()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> testResult = (Map<String, Object>) entry.getValue();
+
+            String method = getOrDefault(testResult, "method", "");
+            long executionTime = getLongOrDefault(testResult, "executionTimeMs", 0);
+            String throughputStr = getOrDefault(testResult, "throughput", "0 req/s");
+            double throughput = 0.0;
+            try {
+                throughput = Double.parseDouble(throughputStr.replaceAll("[^0-9.]", ""));
+            } catch (NumberFormatException e) {
+                // ignore
+            }
+            String successRate = getOrDefault(testResult, "successRate", "0%");
+            String dataIntegrity = getOrDefault(testResult, "dataIntegrity", "");
+            int expectedIncrement = getIntOrDefault(testResult, "expectedIncrement", 0);
+            int actualIncrement = getIntOrDefault(testResult, "actualIncrement", 0);
+            int concurrentUsers = getIntOrDefault(testResult, "concurrentUsers", 1);
+
+            // 성능 점수 계산
+            double avgResponseTime = concurrentUsers > 0 ? (double) executionTime / concurrentUsers : executionTime;
+
+            double throughputScore = maxThroughput > 0 ? (throughput / maxThroughput * 100) : 0;
+            double responseTimeScore = avgResponseTime > 0 ? ((1 - (avgResponseTime - minResponseTime) / avgResponseTime) * 100) : 100;
+            responseTimeScore = Math.max(0, Math.min(100, responseTimeScore));
+
+            double successRateValue = 0.0;
+            try {
+                successRateValue = Double.parseDouble(successRate.replaceAll("[^0-9.]", ""));
+            } catch (NumberFormatException e) {
+                // ignore
+            }
+
+            double performanceScore = (throughputScore * 0.50) + (responseTimeScore * 0.30) + (successRateValue * 0.20);
+
+            if (!"OK".equals(dataIntegrity)) {
+                performanceScore *= 0.5;
+            }
+
+            dataList.add(new ConcurrencyData(method, executionTime, throughput, successRate,
+                dataIntegrity, expectedIncrement, actualIncrement, performanceScore));
+        }
+
+        // 성능 점수로 정렬
+        dataList.sort((a, b) -> Double.compare(b.performanceScore, a.performanceScore));
         return dataList;
     }
 
@@ -463,9 +538,11 @@ public class ResultExportService {
         final String dataIntegrity;
         final int expectedIncrement;
         final int actualIncrement;
+        final double performanceScore;
 
         ConcurrencyData(String method, long executionTime, double throughput, String successRate,
-                        String dataIntegrity, int expectedIncrement, int actualIncrement) {
+                        String dataIntegrity, int expectedIncrement, int actualIncrement,
+                        double performanceScore) {
             this.method = method;
             this.executionTime = executionTime;
             this.throughput = throughput;
@@ -473,6 +550,7 @@ public class ResultExportService {
             this.dataIntegrity = dataIntegrity;
             this.expectedIncrement = expectedIncrement;
             this.actualIncrement = actualIncrement;
+            this.performanceScore = performanceScore;
         }
     }
 }
