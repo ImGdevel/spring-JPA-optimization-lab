@@ -4,7 +4,7 @@ import com.study.base.dto.CommentListDTO;
 import com.study.base.dto.FileDTO;
 import com.study.base.dto.PostListDTO;
 import com.study.base.entity.Comment;
-import com.study.base.entity.File;
+import com.study.base.entity.CommentFile;
 import com.study.base.entity.Post;
 import com.study.base.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class BenchmarkService {
 
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
-    private final FileRepository fileRepository;
+    private final CommentFileRepository commentFileRepository;
     private final PostQueryRepository postQueryRepository;
     private final CommentQueryRepository commentQueryRepository;
     private final PerformanceMonitor performanceMonitor;
@@ -154,10 +154,42 @@ public class BenchmarkService {
         return createBenchmarkResult("Scenario1_FetchJoin_All", result);
     }
 
+    // 6-2. In Memory Join + Pagination (최적화)
+    @Transactional(readOnly = true)
+    public Map<String, Object> scenario1_InMemoryJoinWithPagination(int limit) {
+        log.info("시나리오1 - In Memory Join + Pagination 시작 - limit: {}", limit);
+
+        PerformanceResult result = performanceMonitor.measurePerformance(() -> {
+            Pageable pageable = PageRequest.of(0, limit);
+            List<Post> posts = postRepository.findAllWithUserPaginated(pageable);
+
+            List<Long> postIds = posts.stream()
+                    .map(Post::getId)
+                    .collect(Collectors.toList());
+            List<Comment> comments = commentRepository.findByPostIdIn(postIds);
+
+            Map<Long, Long> commentCountMap = comments.stream()
+                    .collect(Collectors.groupingBy(c -> c.getPost().getId(), Collectors.counting()));
+
+            return posts.stream()
+                    .map(post -> PostListDTO.builder()
+                            .id(post.getId())
+                            .username(post.getUser().getUsername())
+                            .title(post.getTitle())
+                            .content(post.getContent())
+                            .createdAt(post.getCreatedAt())
+                            .commentCount(commentCountMap.getOrDefault(post.getId(), 0L).intValue())
+                            .build())
+                    .collect(Collectors.toList());
+        });
+
+        return createBenchmarkResult("Scenario1_InMemoryJoin_Pagination", result);
+    }
+
     // 7. In Memory Join (전체 조회)
     @Transactional(readOnly = true)
     public Map<String, Object> scenario1_InMemoryJoin() {
-        log.info("시나리오1 - In Memory Join 시작");
+        log.info("시나리오1 - In Memory Join 전체 조회 시작");
 
         PerformanceResult result = performanceMonitor.measurePerformance(() -> {
             List<Post> posts = postRepository.findAll();
@@ -212,7 +244,7 @@ public class BenchmarkService {
                             .username(comment.getUser().getUsername())
                             .content(comment.getContent())
                             .createdAt(comment.getCreatedAt())
-                            .fileCount(comment.getFiles().size())
+                            .fileCount(comment.getCommentFiles().size())
                             .build())
                     .collect(Collectors.toList());
         });
@@ -236,7 +268,7 @@ public class BenchmarkService {
                             .username(comment.getUser().getUsername())
                             .content(comment.getContent())
                             .createdAt(comment.getCreatedAt())
-                            .fileCount(comment.getFiles().size())
+                            .fileCount(comment.getCommentFiles().size())
                             .build())
                     .collect(Collectors.toList());
         });
@@ -269,13 +301,13 @@ public class BenchmarkService {
             return comments.stream()
                     .map(comment -> {
                         comment.getUser().getUsername(); // Lazy loading trigger
-                        comment.getFiles().size(); // Lazy loading trigger
+                        comment.getCommentFiles().size(); // Lazy loading trigger
                         return CommentListDTO.builder()
                                 .id(comment.getId())
                                 .username(comment.getUser().getUsername())
                                 .content(comment.getContent())
                                 .createdAt(comment.getCreatedAt())
-                                .fileCount(comment.getFiles().size())
+                                .fileCount(comment.getCommentFiles().size())
                                 .build();
                     })
                     .collect(Collectors.toList());
@@ -298,7 +330,7 @@ public class BenchmarkService {
                             .username(comment.getUser().getUsername())
                             .content(comment.getContent())
                             .createdAt(comment.getCreatedAt())
-                            .fileCount(comment.getFiles().size())
+                            .fileCount(comment.getCommentFiles().size())
                             .build())
                     .collect(Collectors.toList());
         });
@@ -329,7 +361,7 @@ public class BenchmarkService {
             List<Long> commentIds = comments.stream()
                     .map(Comment::getId)
                     .collect(Collectors.toList());
-            List<File> files = fileRepository.findByCommentIds(commentIds);
+            List<CommentFile> files = commentFileRepository.findByCommentIds(commentIds);
 
             Map<Long, Long> fileCountMap = files.stream()
                     .collect(Collectors.groupingBy(f -> f.getComment().getId(), Collectors.counting()));
@@ -362,6 +394,7 @@ public class BenchmarkService {
         results.put("s1_dtoProjection_pagination", scenario1_DtoProjectionWithPagination(limit));
         results.put("s1_querydslFetchJoin_pagination", scenario1_QueryDslFetchJoinWithPagination(limit));
         results.put("s1_subquery_pagination", scenario1_SubqueryWithPagination(limit));
+        results.put("s1_inMemoryJoin_pagination", scenario1_InMemoryJoinWithPagination(limit));
         results.put("s1_fetchJoin_all", scenario1_FetchJoinWithoutPagination());
         results.put("s1_inMemoryJoin_all", scenario1_InMemoryJoin());
         results.put("s1_querydslDto_all", scenario1_QueryDslDtoWithoutPagination());
