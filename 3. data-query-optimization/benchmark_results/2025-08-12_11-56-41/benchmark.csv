@@ -1,0 +1,8 @@
+"Method","ExecutionTime(ms)","MemoryUsed(MB)","HeapBefore(MB)","HeapAfter(MB)","HeapMax(MB)","GC_Count","GC_Time(ms)","Threads","QueryCount","SELECT","INSERT","UPDATE","DELETE","DataSize","Timestamp"
+"Scenario2_DtoProjection_All","11","0","0","0","0","0","0","26","1","1","0","0","0","5","1760324201549"
+"Scenario2_QueryDslDto_Pagination","14","0","0","0","0","0","0","26","1","1","0","0","0","5","1760324201453"
+"Scenario2_InMemoryJoin_All","15","0","0","0","0","0","0","26","2","2","0","0","0","5","1760324201582"
+"Scenario2_EntityGraph_Pagination","14","0","0","0","0","0","0","26","2","2","0","0","0","5","1760324201420"
+"Scenario2_FetchJoin_All","13","0","0","0","0","0","0","26","1","1","0","0","0","5","1760324201519"
+"Scenario2_FetchJoin_Pagination","28","0","0","0","0","0","0","26","2","2","0","0","0","5","1760324201387"
+"Scenario2_BatchSize_Pagination","18","0","0","0","0","0","0","26","1","1","0","0","0","5","1760324201488"
