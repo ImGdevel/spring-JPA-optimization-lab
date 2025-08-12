@@ -1,11 +1,13 @@
 package com.study.base.service;
 
 import com.study.base.entity.Comment;
-import com.study.base.entity.File;
+import com.study.base.entity.CommentFile;
 import com.study.base.entity.Post;
+import com.study.base.entity.PostFile;
 import com.study.base.entity.User;
+import com.study.base.repository.CommentFileRepository;
 import com.study.base.repository.CommentRepository;
-import com.study.base.repository.FileRepository;
+import com.study.base.repository.PostFileRepository;
 import com.study.base.repository.PostRepository;
 import com.study.base.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +28,8 @@ public class DataGenerationService {
     private final UserRepository userRepository;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
-    private final FileRepository fileRepository;
+    private final PostFileRepository postFileRepository;
+    private final CommentFileRepository commentFileRepository;
     private final Random random = new Random();
 
     @Transactional
@@ -138,7 +141,7 @@ public class DataGenerationService {
     }
 
     private void generatePostFiles(List<Post> posts, int count) {
-        List<File> files = new ArrayList<>();
+        List<PostFile> files = new ArrayList<>();
         String[] fileTypes = {"image/jpeg", "image/png", "application/pdf", "text/plain", "application/zip"};
         String[] fileExtensions = {".jpg", ".png", ".pdf", ".txt", ".zip"};
 
@@ -146,7 +149,7 @@ public class DataGenerationService {
             Post randomPost = posts.get(random.nextInt(posts.size()));
             int typeIndex = random.nextInt(fileTypes.length);
 
-            File file = File.builder()
+            PostFile file = PostFile.builder()
                     .post(randomPost)
                     .fileName("post_file_" + i + fileExtensions[typeIndex])
                     .fileSize((long) (random.nextInt(10000) + 1000))
@@ -156,19 +159,19 @@ public class DataGenerationService {
             files.add(file);
 
             if (i % 100 == 0) {
-                fileRepository.saveAll(files);
+                postFileRepository.saveAll(files);
                 files.clear();
                 log.info("게시글 파일 {}개 저장 완료", i);
             }
         }
 
         if (!files.isEmpty()) {
-            fileRepository.saveAll(files);
+            postFileRepository.saveAll(files);
         }
     }
 
     private void generateCommentFiles(List<Comment> comments, int count) {
-        List<File> files = new ArrayList<>();
+        List<CommentFile> files = new ArrayList<>();
         String[] fileTypes = {"image/jpeg", "image/png", "application/pdf", "text/plain"};
         String[] fileExtensions = {".jpg", ".png", ".pdf", ".txt"};
 
@@ -176,7 +179,7 @@ public class DataGenerationService {
             Comment randomComment = comments.get(random.nextInt(comments.size()));
             int typeIndex = random.nextInt(fileTypes.length);
 
-            File file = File.builder()
+            CommentFile file = CommentFile.builder()
                     .comment(randomComment)
                     .fileName("comment_file_" + i + fileExtensions[typeIndex])
                     .fileSize((long) (random.nextInt(5000) + 500))
@@ -186,14 +189,14 @@ public class DataGenerationService {
             files.add(file);
 
             if (i % 100 == 0) {
-                fileRepository.saveAll(files);
+                commentFileRepository.saveAll(files);
                 files.clear();
                 log.info("댓글 파일 {}개 저장 완료", i);
             }
         }
 
         if (!files.isEmpty()) {
-            fileRepository.saveAll(files);
+            commentFileRepository.saveAll(files);
         }
     }
 
@@ -250,7 +253,8 @@ public class DataGenerationService {
     }
 
     public void clearAllData() {
-        fileRepository.deleteAll();
+        postFileRepository.deleteAll();
+        commentFileRepository.deleteAll();
         commentRepository.deleteAll();
         postRepository.deleteAll();
         userRepository.deleteAll();
@@ -269,7 +273,11 @@ public class DataGenerationService {
         return commentRepository.count();
     }
 
-    public long getFileCount() {
-        return fileRepository.count();
+    public long getPostFileCount() {
+        return postFileRepository.count();
+    }
+
+    public long getCommentFileCount() {
+        return commentFileRepository.count();
     }
 }
