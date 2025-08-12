@@ -26,7 +26,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"post", "user", "files"})
+@ToString(exclude = {"post", "user", "commentFiles"})
 @Table(name = "comments")
 public class Comment {
     @Id
@@ -48,5 +48,5 @@ public class Comment {
     private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "comment", fetch = FetchType.LAZY)
-    private List<File> files;
+    private List<CommentFile> commentFiles;
 }

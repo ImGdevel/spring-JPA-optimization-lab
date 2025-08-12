@@ -26,7 +26,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"user", "comments", "files"})
+@ToString(exclude = {"user", "comments", "postFiles"})
 @Table(name = "posts")
 public class Post {
     @Id
@@ -50,5 +50,5 @@ public class Post {
     private List<Comment> comments;
 
     @OneToMany(mappedBy = "post", fetch = FetchType.LAZY)
-    private List<File> files;
+    private List<PostFile> postFiles;
 }
