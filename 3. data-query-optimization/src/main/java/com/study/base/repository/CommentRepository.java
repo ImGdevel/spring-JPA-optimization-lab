@@ -21,15 +21,18 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("SELECT c FROM Comment c JOIN FETCH c.user WHERE c.post.id = :postId")
     List<Comment> findByPostIdWithUser(@Param("postId") Long postId);
 
-    @Query("SELECT DISTINCT c FROM Comment c JOIN FETCH c.user LEFT JOIN FETCH c.files WHERE c.post.id = :postId")
+    @Query("SELECT DISTINCT c FROM Comment c JOIN FETCH c.user LEFT JOIN FETCH c.commentFiles WHERE c.post.id = :postId")
     List<Comment> findByPostIdWithUserAndFiles(@Param("postId") Long postId);
 
     @Query("SELECT c FROM Comment c JOIN FETCH c.user WHERE c.post.id = :postId")
     List<Comment> findByPostIdSimple(@Param("postId") Long postId);
 
-    @EntityGraph(attributePaths = {"user", "files"})
+    @EntityGraph(attributePaths = {"user", "commentFiles"})
     @Query("SELECT c FROM Comment c WHERE c.id IN :ids")
     List<Comment> findAllWithEntityGraphByIds(@Param("ids") List<Long> ids);
+
+    @Query("SELECT c FROM Comment c WHERE c.post.id IN :postIds")
+    List<Comment> findByPostIdIn(@Param("postIds") List<Long> postIds);
 
     long countByPostId(Long postId);
 }

@@ -13,7 +13,8 @@ import java.util.List;
 import static com.study.base.entity.QPost.post;
 import static com.study.base.entity.QComment.comment;
 import static com.study.base.entity.QUser.user;
-import static com.study.base.entity.QFile.file;
+import static com.study.base.entity.QPostFile.postFile;
+import static com.study.base.entity.QCommentFile.commentFile;
 
 @Repository
 @RequiredArgsConstructor
@@ -22,17 +23,19 @@ public class PostQueryRepository {
     private final JPAQueryFactory queryFactory;
 
     public List<Post> findAllWithFetchJoin(Pageable pageable) {
-        return queryFactory
+        var query = queryFactory
                 .selectFrom(post)
                 .distinct()
                 .leftJoin(post.user, user).fetchJoin()
                 .leftJoin(post.comments, comment).fetchJoin()
-                .leftJoin(comment.user).fetchJoin()
-                .leftJoin(post.files, file).fetchJoin()
-                .leftJoin(comment.files).fetchJoin()
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                .leftJoin(comment.user).fetchJoin();
+
+        if (pageable.isPaged()) {
+            query.offset(pageable.getOffset())
+                 .limit(pageable.getPageSize());
+        }
+
+        return query.fetch();
     }
 
     public List<Post> findAllWithFetchJoinByIds(List<Long> ids) {
@@ -42,14 +45,12 @@ public class PostQueryRepository {
                 .leftJoin(post.user, user).fetchJoin()
                 .leftJoin(post.comments, comment).fetchJoin()
                 .leftJoin(comment.user).fetchJoin()
-                .leftJoin(post.files, file).fetchJoin()
-                .leftJoin(comment.files).fetchJoin()
                 .where(post.id.in(ids))
                 .fetch();
     }
 
     public List<PostListDTO> findAllAsDTO(Pageable pageable) {
-        return queryFactory
+        var query = queryFactory
                 .select(Projections.constructor(PostListDTO.class,
                         post.id,
                         user.username,
@@ -61,14 +62,18 @@ public class PostQueryRepository {
                 .from(post)
                 .leftJoin(post.user, user)
                 .leftJoin(post.comments, comment)
-                .groupBy(post.id, user.username, post.title, post.content, post.createdAt)
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                .groupBy(post.id, user.username, post.title, post.content, post.createdAt);
+
+        if (pageable.isPaged()) {
+            query.offset(pageable.getOffset())
+                 .limit(pageable.getPageSize());
+        }
+
+        return query.fetch();
     }
 
     public List<PostListDTO> findAllAsDTOWithSubquery(Pageable pageable) {
-        return queryFactory
+        var query = queryFactory
                 .select(Projections.constructor(PostListDTO.class,
                         post.id,
                         user.username,
@@ -81,18 +86,26 @@ public class PostQueryRepository {
                                 .where(comment.post.id.eq(post.id))
                 ))
                 .from(post)
-                .leftJoin(post.user, user)
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                .leftJoin(post.user, user);
+
+        if (pageable.isPaged()) {
+            query.offset(pageable.getOffset())
+                 .limit(pageable.getPageSize());
+        }
+
+        return query.fetch();
     }
 
     public List<Long> findAllIds(Pageable pageable) {
-        return queryFactory
+        var query = queryFactory
                 .select(post.id)
-                .from(post)
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                .from(post);
+
+        if (pageable.isPaged()) {
+            query.offset(pageable.getOffset())
+                 .limit(pageable.getPageSize());
+        }
+
+        return query.fetch();
     }
 }

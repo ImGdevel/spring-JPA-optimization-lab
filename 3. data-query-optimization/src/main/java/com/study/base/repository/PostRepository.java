@@ -23,7 +23,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("SELECT p FROM Post p JOIN FETCH p.user")
     List<Post> findAllWithUserPaginated(org.springframework.data.domain.Pageable pageable);
 
-    @EntityGraph(attributePaths = {"user", "comments", "comments.user", "files", "comments.files"})
+    @EntityGraph(attributePaths = {"user", "comments", "comments.user"})
     @Query("SELECT DISTINCT p FROM Post p WHERE p.id IN :ids")
     List<Post> findAllWithEntityGraphByIds(java.util.List<Long> ids);
 
