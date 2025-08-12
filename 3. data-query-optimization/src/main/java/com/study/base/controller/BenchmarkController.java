@@ -28,7 +28,8 @@ public class BenchmarkController {
                 "users", dataGenerationService.getUserCount(),
                 "posts", dataGenerationService.getPostCount(),
                 "comments", dataGenerationService.getCommentCount(),
-                "files", dataGenerationService.getFileCount()
+                "postFiles", dataGenerationService.getPostFileCount(),
+                "commentFiles", dataGenerationService.getCommentFileCount()
         );
     }
 
@@ -44,7 +45,8 @@ public class BenchmarkController {
                 "users", dataGenerationService.getUserCount(),
                 "posts", dataGenerationService.getPostCount(),
                 "comments", dataGenerationService.getCommentCount(),
-                "files", dataGenerationService.getFileCount()
+                "postFiles", dataGenerationService.getPostFileCount(),
+                "commentFiles", dataGenerationService.getCommentFileCount()
         );
     }
 
@@ -78,6 +80,12 @@ public class BenchmarkController {
     public Map<String, Object> scenario1_SubqueryWithPagination(
             @RequestParam(defaultValue = "1000") int limit) {
         return benchmarkService.scenario1_SubqueryWithPagination(limit);
+    }
+
+    @GetMapping("/scenario1/in-memory-join-pagination")
+    public Map<String, Object> scenario1_InMemoryJoinWithPagination(
+            @RequestParam(defaultValue = "1000") int limit) {
+        return benchmarkService.scenario1_InMemoryJoinWithPagination(limit);
     }
 
     @GetMapping("/scenario1/fetch-join-all")
