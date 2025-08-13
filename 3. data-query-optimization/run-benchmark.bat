@@ -90,9 +90,27 @@ echo.
 REM [4/4] 벤치마크 실행
 echo [4/4] 벤치마크 실행 중 (limit=%LIMIT%)
 echo.
+for /L %%i in (1,1,3) do (
+    echo [i] 실행 %%i/3 - 시나리오 1 (Post 리스트 조회)
+    curl -w "\nHTTP Status: %%{http_code}\n" "%BASE_URL%/scenario1/run-all?limit=%LIMIT%"
+    if errorlevel 1 (
+        echo [X] 시나리오 1 실패 (연결 오류)
+    ) else (
+        echo [OK] 시나리오 1 완료
+    )
+    echo.
 
-curl -s "%BASE_URL%/run-all-benchmarks?limit=%LIMIT%"
+    echo [i] 실행 %%i/3 - 시나리오 2 (Comment 리스트 조회 - postId=1)
+    curl -w "\nHTTP Status: %%{http_code}\n" "%BASE_URL%/scenario2/run-all?postId=1&limit=100"
+    if errorlevel 1 (
+        echo [X] 시나리오 2 실패 (연결 오류)
+    ) else (
+        echo [OK] 시나리오 2 완료
+    )
+    echo.
+)
 
+echo [OK] 전체 벤치마크 완료 (총 3회 실행)
 echo.
 echo ========================================
 echo        벤치마크 테스트 결과

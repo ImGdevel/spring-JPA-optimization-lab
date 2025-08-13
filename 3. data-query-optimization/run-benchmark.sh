@@ -91,70 +91,35 @@ echo ""
 echo -e "${YELLOW}[4/4]${NC} 벤치마크 실행 중 (limit=${LIMIT})"
 echo ""
 
-RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
+for i in {1..3}; do
+    echo -e "${CYAN}[i] 실행 $i/3 - 시나리오 1 (Post 리스트 조회)${NC}"
+    HTTP_CODE=$(curl -w "\nHTTP Status: %{http_code}\n" "${BASE_URL}/scenario1/run-all?limit=${LIMIT}")
+    if [ $? -eq 0 ]; then
+        echo -e "${GREEN}[OK] 시나리오 1 완료${NC}"
+    else
+        echo -e "${RED}[X] 시나리오 1 실패 (연결 오류)${NC}"
+    fi
+    echo ""
 
-# 결과 파싱 및 출력
+    echo -e "${CYAN}[i] 실행 $i/3 - 시나리오 2 (Comment 리스트 조회 - postId=1)${NC}"
+    HTTP_CODE=$(curl -w "\nHTTP Status: %{http_code}\n" "${BASE_URL}/scenario2/run-all?postId=1&limit=100")
+    if [ $? -eq 0 ]; then
+        echo -e "${GREEN}[OK] 시나리오 2 완료${NC}"
+    else
+        echo -e "${RED}[X] 시나리오 2 실패 (연결 오류)${NC}"
+    fi
+    echo ""
+done
+
+echo -e "${GREEN}[OK] 전체 벤치마크 완료 (총 3회 실행)${NC}"
+echo ""
+
 echo -e "${BLUE}========================================${NC}"
 echo -e "${BLUE}       벤치마크 테스트 결과${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
-
-# N+1 Problem
-METHOD_DATA=$(echo $RESULT | grep -o '"nPlusOne":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${RED}N+1 Problem:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Fetch Join
-METHOD_DATA=$(echo $RESULT | grep -o '"fetchJoin":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${GREEN}Fetch Join:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Entity Graph
-METHOD_DATA=$(echo $RESULT | grep -o '"entityGraph":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${GREEN}Entity Graph:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Batch Size
-METHOD_DATA=$(echo $RESULT | grep -o '"batchSize":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${YELLOW}Batch Size:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
+echo "상세 리포트는 benchmark_results 디렉토리를 확인하세요"
+echo ""
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
