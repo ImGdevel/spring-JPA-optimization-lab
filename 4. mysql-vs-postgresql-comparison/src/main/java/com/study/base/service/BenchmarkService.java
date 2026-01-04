@@ -2,8 +2,10 @@ package com.study.base.service;
 
 import com.study.base.entity.Order;
 import com.study.base.entity.Payment;
+import com.study.base.entity.User;
 import com.study.base.repository.OrderRepository;
 import com.study.base.repository.PaymentRepository;
+import com.study.base.repository.UserRepository;
 import jakarta.persistence.OptimisticLockException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ public class BenchmarkService {
     private final PaymentRepository paymentRepository;
     private final PerformanceMonitor performanceMonitor;
     private final TransactionTemplate transactionTemplate;
+    private final UserRepository userRepository;
 
     @Value("${spring.profiles.active:mysql}")
     private String activeProfile;
@@ -167,8 +170,16 @@ public class BenchmarkService {
     }
 
     private Order createOrderForLockTest() {
+        User user = userRepository.save(User.builder()
+                .externalId(java.util.UUID.randomUUID())
+                .email("lock-user-" + java.util.UUID.randomUUID() + "@example.com")
+                .status("ACTIVE")
+                .createdAt(LocalDateTime.now())
+                .build());
+
         Order order = Order.builder()
                 .externalId(java.util.UUID.randomUUID())
+                .user(user)
                 .status("PENDING")
                 .totalAmount(java.math.BigDecimal.valueOf(100))
                 .currency("USD")

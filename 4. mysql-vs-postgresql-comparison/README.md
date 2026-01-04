@@ -30,3 +30,9 @@
   - 결제 메타데이터 검색: `GET /api/benchmark/payments/metadata-search?keyword=00`
   - 전체 실행: `GET /api/benchmark/run-all?limit=100&keyword=00`
   - 락 시나리오: `GET /api/benchmark/locks/optimistic`, `GET /api/benchmark/locks/pessimistic` (결과는 `build/reports/db-comparison/lock-{profile}.json` 저장)
+
+## k6 부하 스크립트
+- 위치: `benchmarks/k6/read-heavy.js`, `benchmarks/k6/write-heavy.js`
+- 실행 예시
+  - READ-heavy: `BASE_URL=http://localhost:8080 VUS=50 DURATION=2m k6 run benchmarks/k6/read-heavy.js`
+  - WRITE-heavy(락 시나리오 호출): `BASE_URL=http://localhost:8080 VUS=20 DURATION=1m k6 run benchmarks/k6/write-heavy.js`
