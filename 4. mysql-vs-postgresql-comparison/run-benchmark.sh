@@ -95,15 +95,15 @@ echo ""
 echo -e "${YELLOW}[3/4]${NC} 테스트 데이터 확인 중"
 DATA_STATS=$(curl -s "${BASE_URL}/data-stats")
 USERS=$(echo $DATA_STATS | grep -o '"users":[0-9]*' | cut -d':' -f2)
-POSTS=$(echo $DATA_STATS | grep -o '"posts":[0-9]*' | cut -d':' -f2)
-COMMENTS=$(echo $DATA_STATS | grep -o '"comments":[0-9]*' | cut -d':' -f2)
+ORDERS=$(echo $DATA_STATS | grep -o '"orders":[0-9]*' | cut -d':' -f2)
+PAYMENTS=$(echo $DATA_STATS | grep -o '"payments":[0-9]*' | cut -d':' -f2)
 
-echo "   사용자: ${USERS}명, 포스트: ${POSTS}개, 댓글: ${COMMENTS}개"
+echo "   사용자: ${USERS}명, 주문: ${ORDERS}건, 결제: ${PAYMENTS}건"
 
 if [ "$USERS" = "0" ] || [ -z "$USERS" ]; then
     echo -e "${CYAN}[i] 테스트 데이터 생성 중${NC}"
     curl -X POST "${BASE_URL}/generate-data" -o /dev/null -s
-    echo -e "${GREEN}[OK] 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글)${NC}"
+    echo -e "${GREEN}[OK] 테스트 데이터 생성 완료${NC}"
 else
     echo -e "${GREEN}[OK] 테스트 데이터 존재${NC}"
 fi
@@ -113,7 +113,7 @@ echo ""
 echo -e "${YELLOW}[4/4]${NC} 벤치마크 실행 중 (limit=${LIMIT})"
 echo ""
 
-RESULT=$(curl -s "${BASE_URL}/run-all-benchmarks?limit=${LIMIT}")
+RESULT=$(curl -s "${BASE_URL}/run-all?limit=${LIMIT}")
 
 # 결과 파싱 및 출력
 echo -e "${BLUE}========================================${NC}"
@@ -121,61 +121,19 @@ echo -e "${BLUE}       벤치마크 테스트 결과${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
-# N+1 Problem
-METHOD_DATA=$(echo $RESULT | grep -o '"nPlusOne":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
+for key in order_paging_paid order_hot_window payment_metadata_search; do
+    METHOD_DATA=$(echo $RESULT | grep -o "\"${key}\":{[^}]*}")
+    if [ ! -z "$METHOD_DATA" ]; then
+        EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
+        MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
+        QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
+        SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
+        DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
 
-    echo -e "${RED}N+1 Problem:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Fetch Join
-METHOD_DATA=$(echo $RESULT | grep -o '"fetchJoin":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${GREEN}Fetch Join:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Entity Graph
-METHOD_DATA=$(echo $RESULT | grep -o '"entityGraph":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${GREEN}Entity Graph:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
-
-# Batch Size
-METHOD_DATA=$(echo $RESULT | grep -o '"batchSize":{[^}]*}')
-if [ ! -z "$METHOD_DATA" ]; then
-    EXEC_TIME=$(echo $METHOD_DATA | grep -o '"executionTimeMs":[0-9]*' | cut -d':' -f2)
-    MEMORY=$(echo $METHOD_DATA | grep -o '"memoryUsedMB":[0-9]*' | cut -d':' -f2)
-    QUERY_COUNT=$(echo $METHOD_DATA | grep -o '"queryCount":[0-9]*' | cut -d':' -f2)
-    SELECT_COUNT=$(echo $METHOD_DATA | grep -o '"selectCount":[0-9]*' | cut -d':' -f2)
-    DATA_SIZE=$(echo $METHOD_DATA | grep -o '"dataSize":[0-9]*' | cut -d':' -f2)
-
-    echo -e "${YELLOW}Batch Size:${NC}"
-    echo "  실행시간: ${EXEC_TIME}ms | 메모리: ${MEMORY}MB | 쿼리: ${QUERY_COUNT}개 (SELECT: ${SELECT_COUNT}) | 데이터: ${DATA_SIZE}개"
-    echo ""
-fi
+        echo "${key}: time=${EXEC_TIME}ms, mem=${MEMORY}MB, queries=${QUERY_COUNT} (select ${SELECT_COUNT}), data=${DATA_SIZE}"
+        echo ""
+    fi
+done
 
 echo -e "${BLUE}========================================${NC}"
 echo ""

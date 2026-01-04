@@ -92,11 +92,17 @@ echo [3/4] 테스트 데이터 확인 중
 curl -s %BASE_URL%/data-stats > temp_stats.json
 for /f "tokens=2 delims=:" %%a in ('type temp_stats.json ^| findstr "users"') do set USERS_RAW=%%a
 for /f "tokens=1 delims=," %%a in ("!USERS_RAW!") do set USERS=%%a
+for /f "tokens=2 delims=:" %%a in ('type temp_stats.json ^| findstr "orders"') do set ORDERS_RAW=%%a
+for /f "tokens=1 delims=," %%a in ("!ORDERS_RAW!") do set ORDERS=%%a
+for /f "tokens=2 delims=:" %%a in ('type temp_stats.json ^| findstr "payments"') do set PAYMENTS_RAW=%%a
+for /f "tokens=1 delims=," %%a in ("!PAYMENTS_RAW!") do set PAYMENTS=%%a
+
+echo 사용자: !USERS!, 주문: !ORDERS!, 결제: !PAYMENTS!
 
 if "!USERS!"=="0" (
     echo [i] 테스트 데이터 생성 중
     curl -X POST %BASE_URL%/generate-data -s >nul
-    echo [OK] 테스트 데이터 생성 완료 (1000명 사용자, 10000개 포스트, 50000개 댓글^)
+    echo [OK] 테스트 데이터 생성 완료
 ) else (
     echo [OK] 테스트 데이터 존재
 )
@@ -107,7 +113,7 @@ REM [4/4] 벤치마크 실행
 echo [4/4] 벤치마크 실행 중 (limit=%LIMIT%)
 echo.
 
-curl -s "%BASE_URL%/run-all-benchmarks?limit=%LIMIT%"
+curl -s "%BASE_URL%/run-all?limit=%LIMIT%"
 
 echo.
 echo ========================================

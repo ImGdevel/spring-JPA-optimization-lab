@@ -6,10 +6,10 @@
 - [실험 설계](실험_설계.md)
 
 ## 진행 요약
-- base-template를 복사해 MySQL·PostgreSQL 두 프로파일(`mysql`, `postgres`)로 실행하도록 설정
-- Flyway로 공통 스키마 적용, 동일 데이터 세트(10만/100만 레벨) 주입
-- Testcontainers 기반 통합 테스트로 기능/락 시나리오 검증, k6/JMeter로 부하 테스트 수행
-- 결과는 `build/reports/db-comparison/` 및 `results/` 디렉토리에 JSON/CSV로 저장
+- 도메인 확장: 주문(Order)·결제(Payment)·주문항목(OrderItem) + 사용자(User)로 JSON/UUID/금액/시계열/락 시나리오 커버
+- MySQL·PostgreSQL 프로파일(`mysql`, `postgres`)로 실행, Flyway 공통 스키마 적용
+- Testcontainers 기반 호환성 테스트 및 벤치 엔드포인트 `/api/benchmark/*`
+- 결과는 `build/reports/db-comparison/` 및 `results/` 디렉토리에 JSON/CSV로 저장 예정
 
 ## 환경 준비
 - 데이터베이스 컨테이너 기동: `docker-compose up -d mysql postgres`
@@ -20,3 +20,12 @@
 - 설정 파일: `src/main/resources/application.yml`(공통) · `application-mysql.yml` · `application-postgres.yml`
 - 마이그레이션 위치: `src/main/resources/db/migration/common|mysql|postgres`
 - 데이터베이스 기동: `docker-compose up -d mysql postgres` (또는 프로파일별 단독 기동)
+
+## 주요 REST 엔드포인트
+- 데이터 생성/삭제: `POST /api/benchmark/generate-data`, `DELETE /api/benchmark/clear-data`
+- 데이터 통계: `GET /api/benchmark/data-stats` (users/orders/payments)
+- 벤치마크:
+  - 주문 페이징: `GET /api/benchmark/orders/paging?limit=100`
+  - 최근 주문(7일) 조회: `GET /api/benchmark/orders/hot-window?limit=100`
+  - 결제 메타데이터 검색: `GET /api/benchmark/payments/metadata-search?keyword=00`
+  - 전체 실행: `GET /api/benchmark/run-all?limit=100&keyword=00`
