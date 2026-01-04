@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -50,10 +52,12 @@ public class DataGenerationService {
         
         for (int i = 1; i <= count; i++) {
             User user = User.builder()
+                    .externalId(UUID.randomUUID())
                     .username("user" + String.format("%05d", i))
                     .password("password123")
                     .role("USER")
                     .bio(generateLongText("사용자 소개", 100, 300))
+                    .createdAt(LocalDateTime.now().minusDays(random.nextInt(30)))
                     .build();
             users.add(user);
             
@@ -78,10 +82,13 @@ public class DataGenerationService {
             User randomUser = users.get(random.nextInt(users.size()));
             
             Post post = Post.builder()
+                    .externalId(UUID.randomUUID())
                     .user(randomUser)
                     .title(generateTitle(i))
                     .content(generateLongText("게시글 내용", 500, 2000))
                     .createdAt(LocalDateTime.now().minusDays(random.nextInt(365)))
+                    .status(randomStatus())
+                    .metadata(generateMetadata(i))
                     .build();
             posts.add(post);
             
@@ -107,10 +114,12 @@ public class DataGenerationService {
             Post randomPost = posts.get(random.nextInt(posts.size()));
             
             Comment comment = Comment.builder()
+                    .externalId(UUID.randomUUID())
                     .user(randomUser)
                     .post(randomPost)
                     .content(generateLongText("댓글 내용", 50, 500))
                     .createdAt(LocalDateTime.now().minusDays(random.nextInt(365)))
+                    .status("VISIBLE")
                     .build();
             comments.add(comment);
             
@@ -176,6 +185,19 @@ public class DataGenerationService {
         }
         
         return sb.toString();
+    }
+
+    private Map<String, Object> generateMetadata(int index) {
+        return Map.of(
+                "title", "meta-title-" + index,
+                "tags", List.of("tag-" + (index % 5), "tag-" + (index % 7)),
+                "priority", index % 3
+        );
+    }
+
+    private String randomStatus() {
+        String[] statuses = {"PUBLISHED", "DRAFT", "ARCHIVED"};
+        return statuses[random.nextInt(statuses.length)];
     }
 
     public void clearAllData() {

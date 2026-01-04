@@ -19,3 +19,4 @@
   - PostgreSQL: `SPRING_PROFILES_ACTIVE=postgres ./gradlew bootRun`
 - 설정 파일: `src/main/resources/application.yml`(공통) · `application-mysql.yml` · `application-postgres.yml`
 - 마이그레이션 위치: `src/main/resources/db/migration/common|mysql|postgres`
+- 데이터베이스 기동: `docker-compose up -d mysql postgres` (또는 프로파일별 단독 기동)

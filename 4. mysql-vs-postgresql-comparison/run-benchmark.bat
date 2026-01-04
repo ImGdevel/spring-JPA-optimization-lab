@@ -13,6 +13,16 @@ set PORT=8080
 set BASE_URL=http://%HOST%:%PORT%/api/benchmark
 set PROFILE=%SPRING_PROFILES_ACTIVE%
 if "%PROFILE%"=="" set PROFILE=postgres
+if /I "%PROFILE%"=="mysql" (
+    set DB_SERVICE=mysql
+    set DB_CONTAINER=mysql-vs-postgres-mysql
+) else if /I "%PROFILE%"=="postgres" (
+    set DB_SERVICE=postgres
+    set DB_CONTAINER=mysql-vs-postgres-postgres
+) else (
+    echo [X] 지원하지 않는 PROFILE: %PROFILE%
+    exit /b 1
+)
 
 echo ================================
 echo  벤치마크 테스트 실행 스크립트
@@ -20,29 +30,33 @@ echo ================================
 echo.
 
 REM [1/4] Docker PostgreSQL 시작
-echo [1/4] Docker PostgreSQL 시작 중
-docker-compose up -d postgres
+echo [1/4] Docker %PROFILE% 시작 중
+docker-compose up -d %DB_SERVICE%
 if errorlevel 1 (
     echo [X] Docker 시작 실패
     pause
     exit /b 1
 )
-echo [OK] PostgreSQL 컨테이너 시작 완료
-echo [i] PostgreSQL 준비 상태 확인 중
+echo [OK] %PROFILE% 컨테이너 시작 완료
+echo [i] %PROFILE% 준비 상태 확인 중
 set WAIT_COUNT=0
 :wait_postgres
-docker exec mysql-vs-postgres-postgres pg_isready -U testuser -d testdb >nul 2>&1
+if /I "%PROFILE%"=="postgres" (
+    docker exec %DB_CONTAINER% pg_isready -U testuser -d testdb >nul 2>&1
+) else (
+    docker exec %DB_CONTAINER% mysqladmin ping -uroot -proot --silent >nul 2>&1
+)
 if errorlevel 1 (
     set /a WAIT_COUNT+=1
     if !WAIT_COUNT! gtr 60 (
-        echo [X] PostgreSQL 시작 시간 초과 (60초^)
+        echo [X] %PROFILE% 시작 시간 초과 (60초^)
         pause
         exit /b 1
     )
     ping 127.0.0.1 -n 2 >nul
     goto wait_postgres
 )
-echo [OK] PostgreSQL 준비 완료 (!WAIT_COUNT!초 소요^)
+echo [OK] %PROFILE% 준비 완료 (!WAIT_COUNT!초 소요^)
 echo.
 
 REM [2/4] Spring Boot 서버 시작

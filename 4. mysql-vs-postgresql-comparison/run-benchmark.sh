@@ -16,33 +16,54 @@ PORT="8080"
 BASE_URL="http://${HOST}:${PORT}/api/benchmark"
 LIMIT="${1:-1000}"  # 기본값: 1000
 PROFILE="${SPRING_PROFILES_ACTIVE:-postgres}"
+if [ "${PROFILE}" = "mysql" ]; then
+  DB_SERVICE="mysql"
+  DB_CONTAINER="mysql-vs-postgres-mysql"
+elif [ "${PROFILE}" = "postgres" ]; then
+  DB_SERVICE="postgres"
+  DB_CONTAINER="mysql-vs-postgres-postgres"
+else
+  echo -e "${RED}[X] 지원하지 않는 PROFILE: ${PROFILE}${NC}"
+  exit 1
+fi
 
 echo -e "${BLUE}================================${NC}"
 echo -e "${BLUE}  벤치마크 테스트 실행 스크립트${NC}"
 echo -e "${BLUE}================================${NC}"
 echo ""
 
-# [1/4] Docker PostgreSQL 시작
-echo -e "${YELLOW}[1/4]${NC} Docker PostgreSQL 시작 중"
-docker-compose up -d postgres
+# [1/4] Docker DB 시작
+echo -e "${YELLOW}[1/4]${NC} Docker ${PROFILE} 시작 중"
+docker-compose up -d "${DB_SERVICE}"
 if [ $? -ne 0 ]; then
     echo -e "${RED}[X] Docker 시작 실패${NC}"
     exit 1
 fi
-echo -e "${GREEN}[OK] PostgreSQL 컨테이너 시작 완료${NC}"
+echo -e "${GREEN}[OK] ${PROFILE} 컨테이너 시작 완료${NC}"
 
-# PostgreSQL health check
-echo -e "${CYAN}[i] PostgreSQL 준비 상태 확인 중${NC}"
+# DB health check
+echo -e "${CYAN}[i] ${PROFILE} 준비 상태 확인 중${NC}"
 WAIT_COUNT=0
-while ! docker exec mysql-vs-postgres-postgres pg_isready -U testuser -d testdb --quiet 2>/dev/null; do
-    WAIT_COUNT=$((WAIT_COUNT + 1))
-    if [ $WAIT_COUNT -ge 60 ]; then
-        echo -e "${RED}[X] PostgreSQL 시작 시간 초과 (60초)${NC}"
-        exit 1
-    fi
-    sleep 1
-done
-echo -e "${GREEN}[OK] PostgreSQL 준비 완료 (${WAIT_COUNT}초 소요)${NC}"
+if [ "${PROFILE}" = "postgres" ]; then
+  while ! docker exec "${DB_CONTAINER}" pg_isready -U testuser -d testdb --quiet 2>/dev/null; do
+      WAIT_COUNT=$((WAIT_COUNT + 1))
+      if [ $WAIT_COUNT -ge 60 ]; then
+          echo -e "${RED}[X] PostgreSQL 시작 시간 초과 (60초)${NC}"
+          exit 1
+      fi
+      sleep 1
+  done
+else
+  while ! docker exec "${DB_CONTAINER}" mysqladmin ping -uroot -proot --silent 2>/dev/null; do
+      WAIT_COUNT=$((WAIT_COUNT + 1))
+      if [ $WAIT_COUNT -ge 60 ]; then
+          echo -e "${RED}[X] MySQL 시작 시간 초과 (60초)${NC}"
+          exit 1
+      fi
+      sleep 1
+  done
+fi
+echo -e "${GREEN}[OK] ${PROFILE} 준비 완료 (${WAIT_COUNT}초 소요)${NC}"
 echo ""
 
 # [2/4] Spring Boot 서버 시작
