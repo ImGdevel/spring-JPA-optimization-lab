@@ -3,8 +3,6 @@
 innodb_buffer_pool_size = 256M
 innodb_log_file_size = 64M
 max_connections = 200
-query_cache_size = 0
-query_cache_type = OFF
 
 # 일반 로그 및 슬로우 쿼리 로그 활성화
 general_log = 1
