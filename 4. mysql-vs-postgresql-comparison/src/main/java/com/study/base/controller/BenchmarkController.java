@@ -59,6 +59,16 @@ public class BenchmarkController {
         return benchmarkService.runAll(limit, keyword);
     }
 
+    @GetMapping("/locks/optimistic")
+    public Map<String, Object> optimisticLock() {
+        return benchmarkService.benchmarkOptimisticLock();
+    }
+
+    @GetMapping("/locks/pessimistic")
+    public Map<String, Object> pessimisticLock() {
+        return benchmarkService.benchmarkPessimisticLock();
+    }
+
     @GetMapping("/data-stats")
     public Map<String, Object> getDataStats() {
         return Map.of(

@@ -29,3 +29,4 @@
   - 최근 주문(7일) 조회: `GET /api/benchmark/orders/hot-window?limit=100`
   - 결제 메타데이터 검색: `GET /api/benchmark/payments/metadata-search?keyword=00`
   - 전체 실행: `GET /api/benchmark/run-all?limit=100&keyword=00`
+  - 락 시나리오: `GET /api/benchmark/locks/optimistic`, `GET /api/benchmark/locks/pessimistic` (결과는 `build/reports/db-comparison/lock-{profile}.json` 저장)
