@@ -9,6 +9,7 @@
 | 1 | N+1 Problem | JPA N+1 문제 분석 및 해결 방법 성능 비교 | 2025-06-24 | [환경 구성](1.%20n-plus-one-problem/환경_구성.md) · [실험 결과](1.%20n-plus-one-problem/실험_결과.md) |
 | 2 | Concurrency Control | Optimistic vs Pessimistic Lock vs 원자적 UPDATE 성능 비교 | 2025-07-03 | [환경 구성](2.%20concurrency-control-comparison/환경_구성.md) · [실험 결과](2.%20concurrency-control-comparison/실험_결과.md) |
 | 3 | Data Query Optimization | JPA와 QueryDSL을 활용한 데이터 조회 최적화 방법 성능 비교 | 2025-08-12 | [README](3.%20data-query-optimization/README.md) · [환경 구성](3.%20data-query-optimization/환경_구성.md) · [실험 결과](3.%20data-query-optimization/실험_결과.md) |
+| 4 | MySQL vs PostgreSQL | 동일한 JPA 서비스에서 MySQL 8과 PostgreSQL 15/16 기능·성능 비교 | TBD | [실험 설계](4.%20mysql-vs-postgresql-comparison/실험_설계.md) |
 
 ## 프로젝트 구조
 
