@@ -1,0 +1,29 @@
+{
+  "optimistic" : {
+    "deleteCount" : 0,
+    "updateCount" : 0,
+    "method" : "optimistic_lock",
+    "memoryUsedMB" : 7,
+    "success" : 1,
+    "executionTimeMs" : 92,
+    "dataSize" : 1,
+    "selectCount" : 0,
+    "conflicts" : 1,
+    "queryCount" : 2,
+    "insertCount" : 2,
+    "timestamp" : 1767878223014
+  },
+  "pessimistic" : {
+    "deleteCount" : 0,
+    "updateCount" : 0,
+    "waitTimesMs" : [ 522, 554 ],
+    "method" : "pessimistic_lock",
+    "memoryUsedMB" : 3,
+    "executionTimeMs" : 565,
+    "dataSize" : 1,
+    "selectCount" : 0,
+    "queryCount" : 2,
+    "insertCount" : 2,
+    "timestamp" : 1767878223617
+  }
+}

@@ -231,20 +231,31 @@ public class BenchmarkService {
 
     private void persistLockResult(String scenario, Map<String, Object> result) {
         try {
-            java.nio.file.Path dir = java.nio.file.Paths.get("build", "reports", "db-comparison");
-            java.nio.file.Files.createDirectories(dir);
-            java.nio.file.Path file = dir.resolve("lock-" + activeProfile + ".json");
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter();
 
-            Map<String, Object> existing = new java.util.HashMap<>();
-            if (java.nio.file.Files.exists(file)) {
-                try {
-                    existing.putAll(new com.fasterxml.jackson.databind.ObjectMapper().readValue(file.toFile(), Map.class));
-                } catch (Exception ignore) {
+            // build/reports/db-comparison
+            java.nio.file.Path reportDir = java.nio.file.Paths.get("build", "reports", "db-comparison");
+            java.nio.file.Files.createDirectories(reportDir);
+            java.nio.file.Path reportFile = reportDir.resolve("lock-" + activeProfile + ".json");
+
+            // benchmark_results/db-comparison
+            java.nio.file.Path benchDir = java.nio.file.Paths.get("benchmark_results", "db-comparison");
+            java.nio.file.Files.createDirectories(benchDir);
+            java.nio.file.Path benchFile = benchDir.resolve("lock-" + activeProfile + ".json");
+
+            for (java.nio.file.Path file : new java.nio.file.Path[]{reportFile, benchFile}) {
+                Map<String, Object> existing = new java.util.HashMap<>();
+                if (java.nio.file.Files.exists(file)) {
+                    try {
+                        existing.putAll(new com.fasterxml.jackson.databind.ObjectMapper().readValue(file.toFile(), Map.class));
+                    } catch (Exception ignore) {
+                        // 기존 파일 파싱 실패 시 덮어씌움
+                    }
                 }
+                existing.put(scenario, result);
+                mapper.writeValue(file.toFile(), existing);
+                log.info("락 시나리오 결과 저장: {}", file.toAbsolutePath());
             }
-            existing.put(scenario, result);
-            new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(file.toFile(), existing);
-            log.info("락 시나리오 결과 저장: {}", file.toAbsolutePath());
         } catch (Exception e) {
             log.error("락 결과 저장 실패", e);
         }
